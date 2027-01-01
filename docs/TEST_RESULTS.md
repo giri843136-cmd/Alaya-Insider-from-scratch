@@ -237,3 +237,7 @@ Node 22 isolated SQLite tests passed for opt-in, duplicate signup, expiration, c
 Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.
 
 CI at 1f76893 reported 3,856 passing and one failing year-dependent title assertion on January 1. Anchored the fixture and added the 2027 expiration assertion. All eight title tests and targeted lint passed locally. Production SEO logic unchanged.
+
+## Department discovery and feed safety · 2027-01-01 · base 043e622
+
+Header and category pages distinguish empty departments and link to populated alternatives using the live index. The offline vCommission converter maps AJIO and Tata CLiQ to India drafts, checks link identity and rejects uncertain rows. Local checks passed TypeScript, scoped lint and 112 focused tests (15 skipped). Archived AJIO feed produced 92 draft candidates offline. No product imports or media changes. Recheck backup health before bulk changes.

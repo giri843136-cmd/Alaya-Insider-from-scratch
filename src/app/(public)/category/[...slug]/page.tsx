@@ -9,7 +9,7 @@ import { canonicalFor, canonicalMeta, ogMeta } from '@/lib/seo';
 import { headers } from 'next/headers';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
-import { getPromotableCategorySlugs, getLiveCategoryIndex, hasLiveProduct } from '@/lib/category-promotion';
+import { getNavDepartments, getPromotableCategorySlugs, getLiveCategoryIndex, hasLiveProduct } from '@/lib/category-promotion';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import NewsletterBox from '@/components/public/NewsletterBox';
@@ -235,6 +235,9 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
   const count = db.prepare(`SELECT COUNT(*) AS total FROM products p WHERE ${scope}`)
     .get(...bindings) as { total: number | string };
   const total = Number(count.total);
+  const availableDepartments = total === 0
+    ? getNavDepartments(liveIndex).filter(d => d.is_live && d.slug !== slug[0])
+    : [];
   const lastPage = Math.max(1, Math.ceil(total / PER_PAGE));
   if (page > lastPage) notFound();
   // Bound the SQL result before price enrichment, cards and structured data.
@@ -409,7 +412,20 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
             </svg>
           </span>
           <h3 className="mt-5 font-display text-xl text-accent">Something good is coming</h3>
-          <p className="mt-2 text-sm text-ink-muted">We&apos;re curating the best finds for this collection.</p>
+          <p className="mt-2 text-sm text-ink-muted">There are no products in this collection yet.</p>
+          {availableDepartments.length > 0 && (
+            <nav aria-label="Departments with products" className="mx-auto mt-6 max-w-2xl">
+              <h4 className="mb-3 text-sm font-semibold text-ink">Shop available departments</h4>
+              <div className="flex flex-wrap justify-center gap-2">
+                {availableDepartments.map(d => (
+                  <Link key={d.slug} href={`/category/${d.slug}`} prefetch={false}
+                    className="inline-flex min-h-11 items-center rounded-full border border-line bg-white px-4 py-2 text-sm text-ink hover:border-accent focus-visible:outline-accent">
+                    {d.name}
+                  </Link>
+                ))}
+              </div>
+            </nav>
+          )}
           <div className="mt-6">
             {parentCategory ? (
               <Link href={parentPath} className="btn btn-primary">

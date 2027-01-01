@@ -66,3 +66,29 @@ describe('the supplier-id gate accepts a real feed, not one campaign', () => {
     expect(summary).toContain('2 corrupt rows');
   });
 });
+
+it('routes Indian offers to their actual store and rejects uncertain feed rows', () => {
+  const check = String.raw`
+import sys, runpy
+from urllib.parse import quote
+m = runpy.run_path(sys.argv[1])
+for campaign, store, host in [('10364','AJIO','ajio.com'), ('10240','Tata CLiQ','tatacliq.com')]:
+    target = 'https://www.' + host + '/p/example'
+    track = 'https://track.vcommission.com/click?campaign_id=' + campaign + '&pub_id=134252&url=' + quote(target, safe='')
+    item = dict(campaign_id=campaign, name='Blue Dress', url=target, tracking_url=track,
+                availability='in stock', image_url='https://example.com/a.jpg', price='1,450.50',
+                product_type='Women > Western Wear > Dresses', google_product_category='Apparel & Accessories > Clothing > Dresses')
+    def convert(**change):
+        return next(m['build_rows']({'700343094_yellow':dict(item, **change)}))
+    row, reason = convert()
+    assert not reason and row['status'] == 'draft'
+    assert row['india_store_label'] == store and row['india_affiliate_url'] == track
+    assert row['global_active'] == 'no' and row['india_active'] == 'yes'
+    assert row['current_price'] == '1450.50'
+    for bad in [dict(price='-40'), dict(currency='USD'), dict(image_url=''), dict(availability='out of stock'),
+                dict(url=target+'2'), dict(tracking_url=track.replace('134252','111111')),
+                dict(tracking_url=track+'&pub_id=134252'), dict(tracking_url=''), dict(campaign_id='unknown')]:
+        assert convert(**bad)[0] is None, bad
+`;
+  execFileSync(PYTHON, ['-c', check, SCRIPT]);
+});
