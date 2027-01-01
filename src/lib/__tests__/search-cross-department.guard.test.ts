@@ -119,6 +119,35 @@ describe('public product search honours cross-department intent', () => {
       for (const [id,name,category,description] of rows) insert.run(id, name, 'fixture-' + id, category, description);
     })();
   });
+  it('offers outfit entry only for eligible fashion results and preserves sold-out warnings', async () => {
+    const db = getDb();
+    const {GET} = require('@/app/api/search/route');
+    const root = db.prepare("SELECT id FROM categories WHERE slug='fashion'").get() as {id:string};
+    const insert = db.prepare(`INSERT INTO products
+      (id,slug,name,status,primary_image,category_id,india_active,india_affiliate_url,availability)
+      VALUES (?, ?, ?, 'published','/images/dress.webp',?,1,?,?)`);
+    const cases = [
+      ['eligible', 'Women', root.id, 'https://example.com/item', ''],
+      ['sold', 'Women', root.id, 'https://example.com/item', 'out_of_stock'],
+      ['child', 'Girls', root.id, 'https://example.com/item', ''],
+      ['other', 'Women', 'guard-bags', 'https://example.com/item', ''],
+      ['missing', 'Women', root.id, '', ''],
+    ];
+    try {
+      for (const [slug, audience, category, url, availability] of cases) {
+        insert.run('style-test-'+slug, 'style-test-'+slug, 'Aureliana '+audience+' Blue Dress', category, url, availability);
+      }
+      const response = await GET(new NextRequest('http://localhost/api/search?q=Aureliana', { headers: {'x-real-ip':'192.0.2.98'} }));
+      const { products } = await response.json() as {products: {slug:string;styleable?:boolean;availability:string}[]};
+      expect(products).toHaveLength(cases.length);
+      expect(products.filter(p => p.styleable).map(p => p.slug)).toEqual(['style-test-eligible']);
+      expect(products.find(p => p.slug === 'style-test-sold')?.availability).toBe('out_of_stock');
+      for (const product of products) expect(product).not.toHaveProperty('india_affiliate_url');
+    } finally {
+      db.prepare("DELETE FROM products WHERE id LIKE 'style-test-%'").run();
+    }
+  });
+
   afterAll(() => {
     fs.rmSync(tmpDir, {recursive:true, force:true});
     delete process.env.DATABASE_PATH;

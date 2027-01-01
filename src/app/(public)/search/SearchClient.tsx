@@ -118,7 +118,7 @@ export default function SearchClient({
   const alternatives = /\b(iphone|phones?|mobiles?|smartphones?)\b/i.test(normalizedQuery)
     ? ['Phone bag', 'iPhone wallet', 'Earbuds']
     : /\blaptops?\b/i.test(normalizedQuery) ? ['Laptop backpack', 'Laptop sleeve', 'Laptop bag']
-    : /\bcameras?\b/i.test(normalizedQuery) ? ['Camera bag'] : [];
+    : [];
   const anyColour=normalizedQuery.replace(/\b(black|white|red|blue|green|pink|grey|gray|brown|beige|navy|purple|yellow|orange|maroon|cream|ivory|burgundy)\b/gi,' ').trim().replace(/\s+/g,' ');
   const canRelaxColour=anyColour.length>=3&&anyColour!==normalizedQuery&&/\b(shoes?|dresses|dress|shirts?|sarees?|trousers|skirts?|jeans|sneakers|jackets?|handbags?|socks|kurtas?|sandals?)\b/i.test(anyColour);
   const photographed = products.filter((item: {primary_image?:string}) => Boolean(item.primary_image?.trim()));
