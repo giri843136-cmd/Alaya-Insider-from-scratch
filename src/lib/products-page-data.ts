@@ -109,7 +109,10 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   if (brand) {
     // Slug OR exact display name, case-insensitively: `/products?brand=Le Creuset`
     // is a link a person might type or share, and it used to return nothing.
-    baseWhere.push('(LOWER(b.slug) = ? OR LOWER(b.name) = ?)');
+    // Resolve the small brand table once, not a brand join for every
+    // product candidate. IN also preserves duplicate display-name matches
+    // and excludes NULL/orphan brand IDs just like the original LEFT JOIN.
+    baseWhere.push('p.brand_id IN (SELECT id FROM brands WHERE LOWER(slug) = ? OR LOWER(name) = ?)');
     const normalised = brand.trim().toLowerCase();
     baseParams.push(normalised, normalised);
   }
@@ -183,7 +186,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   const runCount = (state: { sql: string; params: any[] }) =>
     db.prepare(`
       SELECT COUNT(*) as total FROM products p
-      ${brand || search || outfit ? 'LEFT JOIN brands b ON p.brand_id = b.id' : ''}
+      ${search || outfit ? 'LEFT JOIN brands b ON p.brand_id = b.id' : ''}
       ${state.sql}
     `).get(...state.params) as any;
 
@@ -266,6 +269,23 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   if (visible) {
     whereState = {sql: `WHERE p.status='published' AND p.deleted_at IS NULL AND p.id IN (${visible.map(()=>'?').join(',')})`, params: visible};
   }
+  // On the ordinary unfiltered newest page, select compact primary keys
+  // first. The old query joined and sorted wide product records for every
+  // candidate, even though only one page is returned. Keep this bounded
+  // fast path separate from relevance, outfit ranking and all refinements.
+  // The subquery and outer sort use the exact same created/id tiebreaker;
+  // the existing count and clamped offset are unchanged.
+  const compactNewestPage = baseWhere.length === 2 && !search && !outfit && !visible
+    && sort === 'newest' && process.env.DB_BACKEND?.toLowerCase() !== 'postgres';
+  const listingWhere = compactNewestPage
+    ? `WHERE p.id IN (
+        SELECT id FROM products WHERE status = 'published' AND deleted_at IS NULL
+        ORDER BY created_at DESC, id ASC LIMIT ? OFFSET ?
+      )`
+    : whereState.sql;
+  const listingParams = compactNewestPage
+    ? [limit, offset]
+    : [...whereState.params, ...(fuzzyRank.length ? fuzzyRank : rankByLook ? outfit.values : rankSearch ? [search, searchPattern(search), searchPattern(search)] : []), limit, visible ? 0 : offset];
   const products = windowPage && !countResult.total ? [] : db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug,
            c.name as category_name, c.slug as category_slug,
@@ -274,10 +294,10 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     LEFT JOIN brands b ON p.brand_id = b.id
     LEFT JOIN categories c ON p.category_id = c.id
     LEFT JOIN categories sc ON p.subcategory_id = sc.id
-    ${whereState.sql}
+    ${listingWhere}
     ${orderBy}
-    LIMIT ? OFFSET ?
-  `).all(...whereState.params, ...(fuzzyRank.length ? fuzzyRank : rankByLook ? outfit.values : rankSearch ? [search, searchPattern(search), searchPattern(search)] : []), limit, visible ? 0 : offset);
+    ${compactNewestPage ? '' : 'LIMIT ? OFFSET ?'}
+  `).all(...listingParams);
 
   // Only publicProducts projects rows to the browser. Do not decode
   // discarded import JSON here. A single malformed gallery used to take
