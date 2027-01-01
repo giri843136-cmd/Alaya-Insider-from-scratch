@@ -38,6 +38,7 @@ export function GET() {
     'Content-Signal: search=yes, ai-input=yes, ai-train=no',
     '',
     `Sitemap: ${SITE_URL}/sitemap.xml`,
+    `Sitemap: ${SITE_URL}/sitemap-buying-guides.xml`,
     `# Agent index: ${SITE_URL}/llms.txt`,
     '',
   ].join('\n');

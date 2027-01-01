@@ -5,6 +5,7 @@ import {canonicalMeta,ogMeta} from '@/lib/seo';
 import {guideSets} from '@/lib/shopping-guides';
 import {ensureDbReady} from '@/lib/init';
 import ProductRail from '@/components/public/ProductRail';
+import NewsletterBox from '@/components/public/NewsletterBox';
 import Measure from './Measure';
 export const dynamic='force-dynamic';
 type Props={params:Promise<{slug:string}>};
@@ -15,7 +16,7 @@ async function note({params}:Props){
 export async function generateMetadata(props:Props){
   const g=await note(props);
   const path='/buying-guides/'+g.slug;
-  return {title:g.title,description:g.intro,...canonicalMeta(path),...ogMeta({path,title:g.title,description:g.intro,type:'article'})};
+  return {title:g.seoTitle,description:g.intro,...canonicalMeta(path),...ogMeta({path,title:g.seoTitle,description:g.intro,type:'article'})};
 }
 export default async function Guide(props:Props){
   const g=await note(props);
@@ -41,6 +42,14 @@ export default async function Guide(props:Props){
     </article>
     {set&&<section className="shop-window guide-edit"><ProductRail title={set.title} products={set.products} href={set.href} linkLabel="Browse all"/>
       <Link href={set.compare} className="btn btn-outline">Compare {Math.min(3,set.products.length)} items</Link></section>}
+    <section className="mx-auto mt-10 max-w-3xl rounded-xl border border-line bg-paper p-5 sm:p-7" aria-label="Continue your shopping research">
+      {!set && <div className="mb-5 text-center">
+        <h2 className="font-display text-2xl text-ink">No curated comparison yet</h2>
+        <p className="mt-2 text-sm text-ink-muted">We do not currently have enough suitable catalogue matches for a meaningful comparison in this guide. Keep your measurements rather than settling for an unrelated product.</p>
+      </div>}
+      <NewsletterBox compact source={'guide-'+g.slug} title="Get the Insider Letter"
+        subtitle="Free weekly shopping edits and practical buying guides, sent only after you confirm your email." ctaText="Join the free letter" />
+    </section>
     <nav className="mx-auto mt-10 grid max-w-3xl gap-4 border-t border-line py-6" aria-label="More buying guides">{buyingNotes.filter(x=>x!==g).map(x=><Link key={x.slug} className="underline" href={'/buying-guides/'+x.slug}>{x.title} →</Link>)}</nav>
   </div>;
 }
