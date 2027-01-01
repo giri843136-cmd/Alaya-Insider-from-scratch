@@ -13,7 +13,7 @@ const present=(v:unknown)=>typeof v==='string'&&v.trim().length>0;
 export function globalScopeErrors(row:ScopeRow):string[]{
   const scope=globalMarketScope(row.global_market_scope);
   if(!scope)return ['Global market scope must be worldwide or us_only.'];
-  if(scope!=='us_only')return [];
+  if(scope!=='us_only')return typeof row.sku==='string'&&/^CJ-7889430-/i.test(row.sku)?['Reviewed CJ programme SKU requires explicit US-only market scope.']:[];
   const errors:string[]=[];
   if(row.status==='published')errors.push(MARKET_SCOPE_PUBLICATION_BLOCK);
   if(!active(row.global_active)||!safeOutboundUrl(row.global_affiliate_url).startsWith('https://')||!present(row.global_store_label)||!present(row.global_affiliate_network))

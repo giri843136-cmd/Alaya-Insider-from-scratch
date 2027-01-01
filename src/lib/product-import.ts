@@ -1064,6 +1064,7 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
     const currency = safeCol(cells, 'currency');
     const globalScope=globalMarketScope(safeCol(cells, 'global_market_scope'));
     if(!globalScope)errors.push('Invalid global_market_scope: use worldwide or us_only.');
+    if(globalScope!=='us_only'&&/^CJ-7889430-/i.test(safeCol(cells,'sku')))errors.push('Reviewed CJ programme SKU requires explicit US-only market scope.');
     if(globalScope==='us_only'){
       if(status!=='draft')errors.push('US-only scope requires explicit draft status.');
       errors.push(...globalScopeErrors({global_market_scope:globalScope,status,global_active:globalActive,india_active:indiaActive,

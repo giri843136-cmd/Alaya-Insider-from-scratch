@@ -543,6 +543,12 @@ export function initializeDatabase() {
   try { db.exec(`ALTER TABLE media ADD COLUMN source TEXT DEFAULT ''`); } catch {}
   // Existing rows keep worldwide scope. Only a proof-backed staged transition can publish US-only.
   db.exec(`
+    CREATE TRIGGER IF NOT EXISTS cj_us_namespace_insert
+    BEFORE INSERT ON products WHEN lower(COALESCE(NEW.sku,'')) LIKE 'cj-7889430-%' AND NEW.global_market_scope<>'us_only'
+    BEGIN SELECT RAISE(ABORT,'Reviewed CJ SKU requires US-only scope'); END;
+    CREATE TRIGGER IF NOT EXISTS cj_us_namespace_update
+    BEFORE UPDATE ON products WHEN lower(COALESCE(NEW.sku,'')) LIKE 'cj-7889430-%' AND NEW.global_market_scope<>'us_only'
+    BEGIN SELECT RAISE(ABORT,'Reviewed CJ SKU requires US-only scope'); END;
     CREATE TRIGGER IF NOT EXISTS cj_us_no_direct_publish
     BEFORE INSERT ON products WHEN NEW.global_market_scope='us_only' AND NEW.status='published'
     BEGIN SELECT RAISE(ABORT,'US-only publication requires a reviewed staged source'); END;

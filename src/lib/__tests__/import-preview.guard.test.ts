@@ -254,6 +254,8 @@ test('US-only merchant CSV has exact draft-only preview/apply and refuses duplic
  const duplicate=await call(csv,true);expect(duplicate.body.counts['would-insert']).toBe(0);expect(duplicate.body.counts['would-update']).toBe(0);
  const publication=await call(csv.replace(',draft,',',published,'),true);
  expect(publication.body.counts['would-insert']).toBe(0);expect(publication.body.rows[0].error).toMatch(/US-only/);
+ const wrongMarket=await call(csv.replace(',us_only,',',worldwide,').replace('Exact US Scoped Fixture','Mislabelled New Fixture'),true);
+ expect(wrongMarket.body.counts['would-insert']).toBe(0);expect(wrongMarket.body.rows[0].error).toMatch(/explicit US-only market scope/);
 });
 
 test('dedicated CJ source-only preview has no writes, apply requires unchanged token and exact local proof, then creates once',async()=>{

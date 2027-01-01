@@ -9,6 +9,7 @@ const row={global_market_scope:'us_only',status:'draft',global_active:1,india_ac
 test('existing global records remain unchanged; USD alone does not infer a restricted scope',()=>{
  expect(globalMarketScope(undefined)).toBe('worldwide');
  expect(globalScopeErrors({currency:'USD',status:'published'})).toEqual([]);
+ expect(globalScopeErrors({global_market_scope:'worldwide',sku:'CJ-7889430-123',status:'draft'})).not.toEqual([]);
  expect(globalScopeErrors({global_market_scope:'unexpected'})).not.toHaveLength(0);
 });
 test('explicit US-only merchant draft requires exact commercial direction and no India/Amazon/legacy alias',()=>{
