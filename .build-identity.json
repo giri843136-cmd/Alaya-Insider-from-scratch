@@ -1,19 +1,19 @@
 {
   "identityVersion": 1,
-  "commit": "44ada83b375b74c56c9a025974ead4da3094e009",
-  "branch": "fix/vcommission-product-subid-20270102-stacked",
-  "committedAt": "2027-01-02T00:35:27+05:30",
+  "commit": "f5ad269d15994128ec9414d1510fbdb797585613",
+  "branch": "fix/vcommission-product-subid-20270102",
+  "committedAt": "2027-01-02T01:00:24+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-01T19:05:28.350Z",
+  "generatedAt": "2027-01-01T19:30:25.101Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2563,
-  "digest": "0b9da08f48301b5e055aa914689746d53a74c5124a99cf3ebce8dec2c46d5666",
+  "digest": "75366ed004ea594201ea9c64ce7ee1faf728821b7055eec3e0e6b4354c5ce7c8",
   "files": [
     {
       "p": ".env.example",
-      "h": "ab901f54f3fc3fbb15689231c913c9ccd5a0650cf33ecbdefa7fd4fdaaf96048",
-      "s": 4877
+      "h": "fd54c01c0b577eb65448f2b24d2b516878e6efd668f49bf908d49659b7ad07e1",
+      "s": 5002
     },
     {
       "p": ".freebuff/project-id",
@@ -767,8 +767,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "9561ee868c0db06dbb990789cc964a77a48e45a68ad6f50886d090c86bfc6956",
-      "s": 45393
+      "h": "3b48439699f21d6e22ee5f9e82384520be8f4653a8390d069307b9d6f7769fb4",
+      "s": 45732
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -962,8 +962,8 @@
     },
     {
       "p": "docs/VCOMMISSION-SUBID.md",
-      "h": "7f5413c733d171b1c11b9bcdde50c8c0b4fcdd0bd6218356ee7dbdd268bc61cc",
-      "s": 2224
+      "h": "827ffe9b6091b9f4bbe2f8dad5ca3bfed509675d73361404ab8cfe1b8a1d330b",
+      "s": 2286
     },
     {
       "p": "docs/production-baseline-2026-11-27/live-products.json",
@@ -11322,8 +11322,8 @@
     },
     {
       "p": "src/lib/__tests__/vcommission-subid.test.ts",
-      "h": "407d516ac62d3382c87cb66cea817bca5edd709d98231156b0287d9265fd11f4",
-      "s": 4484
+      "h": "58903d6e2f755e00681f6825a4a092f5fc3f3f6aa6757078d313f9d8a6021e9a",
+      "s": 6353
     },
     {
       "p": "src/lib/__tests__/verify-db-backup.guard.test.ts",
@@ -12142,8 +12142,8 @@
     },
     {
       "p": "src/lib/outbound-url.ts",
-      "h": "2cf8ba46aaa56c14e9f12253ed986ee186ca5b3be8c923b50a6e8f2cbaf68acf",
-      "s": 6465
+      "h": "17892e1789ea7d33d6d4369969a430f0dd1a2804d648c65b69b39dcfce8f28c8",
+      "s": 7422
     },
     {
       "p": "src/lib/outfits.ts",
