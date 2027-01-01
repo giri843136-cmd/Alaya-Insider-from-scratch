@@ -1,6 +1,6 @@
 'use client';
 import {useRef,useState,type ChangeEvent} from 'react';
-import {buyingGuideCompletionMetrics,measurementDifference} from '@/lib/buying-notes';
+import {buyingGuideCalculationMetrics,measurementDifference} from '@/lib/buying-notes';
 import {recordShoppingEvent} from '@/lib/shopping-metrics';
 export default function Measure({labels,unit,result,slug,direction}:{labels:readonly string[];unit:string;result:string;slug:string;direction?:'first-minus-second'}){
   const [values,set]=useState(['','']);
@@ -8,16 +8,16 @@ export default function Measure({labels,unit,result,slug,direction}:{labels:read
   const key='alaya.measure.'+slug;
   const difference=measurementDifference(values[0],values[1],direction);
   const valid=difference!==null;
-  const completionReported=useRef(false);
+  const calculationReported=useRef(false);
   function updateMeasurement(index:number,e:ChangeEvent<HTMLInputElement>){
     const next=values.map((v,j)=>index===j?e.target.value:v);
     set(next);
     notify('');
-    const data=buyingGuideCompletionMetrics(slug);
+    const data=buyingGuideCalculationMetrics(slug);
     // A trusted user edit with two valid measurements counts once per mount.
     // Never send the values or the result. Existing consent gate is authoritative.
-    if(e.nativeEvent.isTrusted&&!completionReported.current&&data&&measurementDifference(next[0],next[1],direction)!==null
-      &&recordShoppingEvent('buying_guide_calculated',data))completionReported.current=true;
+    if(e.nativeEvent.isTrusted&&!calculationReported.current&&data&&measurementDifference(next[0],next[1],direction)!==null
+      &&recordShoppingEvent('buying_guide_calculated',data))calculationReported.current=true;
   }
   return <div className="my-8 rounded-2xl bg-[#eeeadf] p-5 sm:p-8">
     <h2 className="font-display text-2xl">Try your measurements</h2>

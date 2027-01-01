@@ -124,7 +124,7 @@ export function buyingNoteForQuery(query: string):BuyingNote|undefined {
 
 /** Allow only the public guide identifier in analytics. Never include a
  * reader's measurements, save data, email address or free-form text. */
-export function buyingGuideCompletionMetrics(slug: unknown): { guide_slug: string } | null {
+export function buyingGuideCalculationMetrics(slug: unknown): { guide_slug: string } | null {
   const guide = buyingNotes.find(g => g.slug === slug);
   return guide ? { guide_slug: guide.slug } : null;
 }

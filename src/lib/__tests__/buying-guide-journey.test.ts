@@ -1,4 +1,4 @@
-import { buyingGuideCompletionMetrics, buyingNotes, measurementDifference } from '@/lib/buying-notes';
+import { buyingGuideCalculationMetrics, buyingNotes, measurementDifference } from '@/lib/buying-notes';
 import { canonicalFor } from '@/lib/seo';
 import { GET as guideSitemap } from '@/app/sitemap-buying-guides.xml/route';
 import { GET as robots } from '@/app/robots.txt/route';
@@ -29,16 +29,16 @@ test('the focused guide sitemap emits only existing canonical URLs and preserves
   expect(robotText).toContain('Disallow: /go/');
 });
 
-test('guide completion payload is a known public slug only; no body measurements or personal data', () => {
-  expect(buyingGuideCompletionMetrics('sock-size-and-fit')).toEqual({ guide_slug: 'sock-size-and-fit' });
-  expect(buyingGuideCompletionMetrics('someone@example.com')).toBeNull();
-  expect(buyingGuideCompletionMetrics('bad-slug')).toBeNull();
+test('guide calculation payload is a known public slug only; no body measurements or personal data', () => {
+  expect(buyingGuideCalculationMetrics('sock-size-and-fit')).toEqual({ guide_slug: 'sock-size-and-fit' });
+  expect(buyingGuideCalculationMetrics('someone@example.com')).toBeNull();
+  expect(buyingGuideCalculationMetrics('bad-slug')).toBeNull();
   expect(measurementDifference('24.5','25')).toBe(0.5);
   expect(measurementDifference('', '25')).toBeNull();
   const source = fs.readFileSync(path.join(process.cwd(),'src/app/(public)/buying-guides/[slug]/Measure.tsx'),'utf8');
   expect(source).toContain("recordShoppingEvent('buying_guide_calculated',data)");
   expect(source).toContain('e.nativeEvent.isTrusted');
-  expect(source).toContain('!completionReported.current');
+  expect(source).toContain('!calculationReported.current');
 });
 
 test('buyer-guide route keeps its canonical and offers a consent-based next step even with no shortlist', () => {
