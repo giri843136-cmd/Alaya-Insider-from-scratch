@@ -180,3 +180,46 @@ test('speaker suggestions respect the selected market and exclude unrelated prop
  expect(complements(both,db,2)?.products.map(p=>p.slug)).toEqual(['wire']);
  expect(complements({...both,name:'Speaker Stand'},db,1)).toBeNull();
 });
+
+test('sleepwear, ankle jewellery and multi-piece jewellery sets do not enter unrelated slots',()=>{
+  expect(classify('PNAEONG Satin Short Wedding Nighty for Women Bridal - 01 Wine','Women’s Wardrobe')).toBeNull();
+  expect(classify('Zavya 925 Sterling Silver Serenade Snake Chain Inflexible Anklets For Women','Accessories')).toBeNull();
+  expect(classify('Peora Gold Plated Necklace and Dangle Earrings Set for Women','Accessories')).toBeNull();
+  expect(classify('Ted Baker Classic Chic Analog Watch for Women with Bracelet','Accessories')?.role).toBe('watch');
+  expect(classify('Kisna Diamond & Gold Jewellery Bertha 14k Gold & Diamond Mangalsutra Bracelet for Women','Accessories')?.role).toBe('bracelet');
+  expect(classify('Gold Neck Chain','Accessories')?.role).toBe('pendant');
+});
+
+test('explicit running shoes get everyday separates, not unrelated formal or festive outfits',()=>{
+  const add=db.prepare('INSERT INTO products(slug,name,category_id,primary_image) VALUES(?,?,?,?)');
+  for (const [slug,name,cat] of [
+    ['runner','Women White Running Shoes',5],['tee','Women Cotton T-shirt',2],
+    ['bottom','Women Blue Jeans',2],['sock','Women Sports Socks',5],
+    ['nighty','PNAEONG Satin Short Wedding Nighty for Women Bridal - 01 Wine',2],
+  ]) add.run(slug,name,cat,'/images/'+slug+'.webp');
+  const result=outfit(db,'runner')!;
+  const [day,work,evening,festive]=result.ensembles;
+  expect(day.slots.map(s=>s.label)).toEqual(expect.arrayContaining(['Top','Bottoms','Socks']));
+  expect(day.slots.map(s=>s.label)).not.toContain('Outfit');
+  expect(day.slots.flatMap(s=>s.options).map(o=>o.slug)).not.toContain('nighty');
+  for(const e of [work,evening,festive]){
+    expect(e.slots).toEqual([]);
+    expect(e.note).toMatch(/running|athletic/i);
+  }
+  expect(findFashion(db,'dress','runner','Outfit','Evening')).toEqual([]);
+  expect(findFashion(db,'nighty','runner','Bottoms','Everyday')).toEqual([]);
+});
+
+test('accessory ranking filters eligible markets before the shortlist and rejects feature-only matches',()=>{
+  db.exec(`CREATE TABLE brands(id,name);
+    ALTER TABLE products ADD COLUMN image_alt;
+    ALTER TABLE products ADD COLUMN brand_id;`);
+  const add=db.prepare('INSERT INTO products(slug,name,primary_image,india_active,global_active,india_affiliate_url,global_affiliate_url,created_at) VALUES(?,?,?,?,?,?,?,?)');
+  add.run('valid-bottle','Stainless Steel Water Bottle','/bottle.jpg',1,0,'https://shop.example/b','','2025-01-01');
+  add.run('feature-bottle','Travel Backpack with Water Bottle Pocket','/bag.jpg',1,0,'https://shop.example/b','','2027-01-01');
+  add.run('holder','Water Bottle Holder','/holder.jpg',1,0,'https://shop.example/b','','2027-01-01');
+  for(let i=0;i<40;i++)add.run('global-bottle-'+i,'Imported Water Bottle '+i,'/global-'+i+'.jpg',0,1,'','https://global.example/b','2027-01-01');
+  const anchor={name:'Canvas Backpack',id:'anchor',india_active:1,india_affiliate_url:'https://shop.example/out'};
+  expect(complements(anchor,db,1)?.products.map(p=>p.slug)).toEqual(['valid-bottle']);
+  expect(complements({...anchor,name:'Football Jersey'},db,1)).toBeNull();
+});

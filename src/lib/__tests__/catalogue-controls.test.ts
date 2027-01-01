@@ -1,5 +1,10 @@
 import { deepStrictEqual } from 'node:assert';
-import { catalogueHref } from '../catalogue-controls';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { FiltersSidebar, MobileFilters } from '../../app/(public)/products/ProductsControls';
+
+jest.mock('next/navigation',()=>({useRouter:()=>({push:jest.fn()})}));
+import { catalogueBrandChoices, catalogueBrandInitials, catalogueHref, BRAND_PAGE_SIZE } from '../catalogue-controls';
 
 test('filter changes replace the old form and keep the sort and unrelated settings', () => {
   let checked = 0;
@@ -35,4 +40,41 @@ test('filter changes replace the old form and keep the sort and unrelated settin
   }
   expect(checked).toBe(11520);
   expect(catalogueHref('?q=old&page=2', {search:'', category:'', brand:'', minPrice:'', maxPrice:'', minRating:''})).toBe('/products');
+});
+
+
+test('the brand control bounds initial options without hiding the active brand or long-tail labels',()=>{
+  const brands=Array.from({length:1179},(_,i)=>({id:i,slug:'brand-'+i,name:'Brand '+i}));
+  brands.push({id:2000,slug:'cafe-atelier',name:'Café Atelier'});
+  const initial=catalogueBrandChoices(brands,'','');
+  expect(initial.choices).toHaveLength(BRAND_PAGE_SIZE);
+  expect(initial.total).toBe(1180);
+  expect(catalogueBrandChoices(brands,'','brand-1150').choices[0].slug).toBe('brand-1150');
+  expect(catalogueBrandInitials(brands)).toEqual(['B','C']);
+  expect(catalogueBrandChoices(brands,'C','').choices.map(b=>b.slug)).toEqual(['cafe-atelier']);
+  expect(catalogueBrandChoices(brands,'C','brand-0').choices.map(b=>b.slug)).toEqual(['brand-0','cafe-atelier']);
+  expect(catalogueBrandChoices(brands,'Z','brand-0')).toEqual({choices:[brands[0]],total:0,shown:0});
+  expect(catalogueBrandInitials([{id:1,slug:'accent',name:'Élan'},{id:2,slug:'digit',name:'3M'},{id:3,slug:'other',name:'♡'}])).toEqual(['3','E','Other']);
+  expect(catalogueBrandChoices(brands,'', '',120).choices).toHaveLength(120);
+});
+
+
+test('a real server render sends at most 61 brand choices while retaining the selected long-tail brand',()=>{
+  const brands=Array.from({length:1179},(_,i)=>({id:i,slug:'brand-'+i,name:'Brand '+i}));
+  const current={search:'',category:'',brand:'brand-1178',minPrice:'',maxPrice:'',minRating:''};
+  const props={categories:[],brands,current};
+  const desktop=renderToStaticMarkup(createElement(FiltersSidebar,props));
+  const select=desktop.match(/<select[^>]*id="desktop-filter-brand"[^>]*>[\s\S]*?<\/select>/)?.[0];
+  expect(select).toBeTruthy();
+  // The extra choices are the selected brand and "All brands".
+  expect(select?.match(/<option\b/g)).toHaveLength(BRAND_PAGE_SIZE+2);
+  expect(select).toMatch(/<option value="brand-1178" selected="">Brand 1178<\/option>/);
+  expect(select).not.toContain('Brand 900<');
+  expect(desktop).toContain('Filter brands by initial');
+  expect(desktop).not.toContain('type="search"');
+  expect(desktop).toContain('Showing 60 of 1179 brands');
+  expect(desktop).toContain('Show more');
+  const mobile=renderToStaticMarkup(createElement(MobileFilters,props));
+  expect(mobile).toContain('Filters');
+  expect(mobile).not.toContain('Brand 900');
 });

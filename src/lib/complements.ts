@@ -1,6 +1,7 @@
 import {listingPhoto} from './supplier-photo-lookup';
 import {shoppingMarkets,type ShoppingLinks} from './shopping-markets';
 import {recommendationAudience,sameRecommendationAudience} from './recommendation-relevance';
+import {productTypeMatchesName} from './product-search-relevance';
 import getDb from './db';
 import { railProduct } from './rail-product';
 
@@ -26,6 +27,7 @@ export function complements(product:{name:string;id:string;primary_image?:string
   if(/\b(kids?|girls?|boys?|junior|baby)\b/i.test(product.name))return null;
   const plan=plans.find(([pattern])=>pattern.test(product.name));
   if(!plan)return null;
+  if(/\bfootball\b/i.test(product.name)&&/\b(?:jerseys?|shirts?|tees?|boots?|shoes?|sneakers?|shorts?|bags?|socks?)\b/i.test(product.name))return null;
   let markets=shoppingMarkets(product);
   if(!markets)return null;
   if(preferredMarket && (markets&preferredMarket))markets=preferredMarket;
@@ -43,19 +45,27 @@ export function complements(product:{name:string;id:string;primary_image?:string
   const predicates=terms.map(()=> 'p.name LIKE ?');
   const group=predicates.map((test,i)=>'WHEN '+test+' THEN '+i).join(' ');
   const args=terms.map(term=>'%'+term+'%');
+  // Limit by preliminary market availability before ranking. Otherwise a
+  // flood of 36 recent listings from a different market can hide every
+  // eligible local accessory. The exact URL/market check still runs below.
+  const local=`(p.india_active=1 AND COALESCE(p.india_affiliate_url,'')<>'' )`;
+  const secondary=`(p.global_active=1 AND (COALESCE(p.global_affiliate_url,'')<>'' OR COALESCE(p.us_affiliate_url,'')<>''))`;
+  const localSecondary=`REPLACE(LOWER(TRIM(COALESCE(p.global_store_label,''))),' ','') IN ('ajio','tatacliq')`;
+  const marketTerms=[];
+  if(markets&1)marketTerms.push(local,`(${secondary} AND ${localSecondary})`);
+  if(markets&2)marketTerms.push(`(${secondary} AND NOT (${localSecondary}))`);
   const query=db.prepare(`SELECT * FROM (SELECT ROW_NUMBER() OVER (PARTITION BY CASE ${group} END ORDER BY p.created_at DESC,p.id) AS position_in_group,p.id,p.name,p.slug,p.india_active,p.global_active,p.india_affiliate_url,p.global_affiliate_url,p.us_affiliate_url,p.global_store_label,p.primary_image,p.gallery_images,p.image_alt,b.name AS brand_name,c.name AS category_name
     FROM products p LEFT JOIN brands b ON b.id=p.brand_id LEFT JOIN categories c ON c.id=p.category_id
     WHERE (${predicates.join(' OR ')}) AND p.status='published' AND p.deleted_at IS NULL
     AND COALESCE(p.availability,'')<>'out_of_stock'
-    AND ((p.global_active=1 AND (COALESCE(p.global_affiliate_url,'')<>'' OR COALESCE(p.us_affiliate_url,'')<>''))
-      OR (p.india_active=1 AND COALESCE(p.india_affiliate_url,'')<>''))  ) ranked WHERE position_in_group<=36 ORDER BY position_in_group,id`);
+    AND (${marketTerms.join(' OR ')}) ) ranked WHERE position_in_group<=36 ORDER BY position_in_group,id`);
   const products=[];
   const photo=listingPhoto(db);
   const pool=(query.all(...args,...args) as (Parameters<typeof railProduct>[0]&ShoppingLinks)[]).map(photo);
   for(const term of terms){
     const match=new RegExp('\\b'+term+'s?\\b','i');
     if(match.test(product.name))continue;
-    const pick=pool.find(p=> !found.has(p.id) && Boolean(p.primary_image) && !images.has(p.primary_image) && (shoppingMarkets(p)&markets) && match.test(p.name) && !seenTitles.has(normalized(p.name)) && sameRecommendationAudience(audience,recommendationAudience(p.name)) &&
+    const pick=pool.find(p=> !found.has(p.id) && Boolean(p.primary_image) && !images.has(p.primary_image) && (shoppingMarkets(p)&markets) && match.test(p.name) && productTypeMatchesName(term,p.name,p.brand_name,false,term,p.category_name) && !match.test(p.name.split(/\bwith\b/i).slice(1).join(' ')) && !seenTitles.has(normalized(p.name)) && sameRecommendationAudience(audience,recommendationAudience(p.name)) &&
       !/\b(baby|junior|kids?|girls?|boys?|belted|watch strap|watch band|cover for|earbuds case|case for|replacement|compatible with|printed t-shirt|graphic tee|phone case|earbud case|power bank case)\b/i.test(p.name));
     if(pick){seenTitles.add(normalized(pick.name));markets&=shoppingMarkets(pick);images.add(pick.primary_image);found.add(pick.id);products.push(railProduct(pick));}
     if(products.length===4)break;

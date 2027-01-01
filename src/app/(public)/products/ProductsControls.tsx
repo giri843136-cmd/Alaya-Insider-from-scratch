@@ -1,7 +1,7 @@
 'use client';
 
 import { keys, labels, options } from '@/lib/shop-filters';
-import { catalogueHref, type CurrentFilters } from '@/lib/catalogue-controls';
+import { BRAND_PAGE_SIZE, catalogueBrandChoices, catalogueBrandInitials, catalogueHref, type CatalogueBrand, type CurrentFilters } from '@/lib/catalogue-controls';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -78,7 +78,7 @@ function FilterForm({
   idPrefix = 'desktop',
 }: {
   categories: any[];
-  brands: any[];
+  brands: CatalogueBrand[];
   current: CurrentFilters;
   hasPrice?: boolean;
   hasRating?: boolean;
@@ -88,6 +88,9 @@ function FilterForm({
   const router = useRouter();
 
   const [draft, setDraft] = useState(current);
+  const [brandInitial,setBrandInitial]=useState('');
+  const [brandLimit,setBrandLimit]=useState(BRAND_PAGE_SIZE);
+  const brandOptions=catalogueBrandChoices(brands,brandInitial,draft.brand,brandLimit);
   const timer = useRef<number | undefined>(undefined);
   const source = JSON.stringify(current);
   const [previous, setPrevious] = useState(source);
@@ -156,6 +159,15 @@ function FilterForm({
 
       <div>
         <label htmlFor={`${idPrefix}-filter-brand`} className="mb-2 block text-[10px] font-semibold uppercase tracking-[0.14em] text-ink-muted/70">Brand</label>
+        {brands.length>BRAND_PAGE_SIZE&&<select
+          aria-label="Filter brands by initial"
+          value={brandInitial}
+          onChange={e=>{setBrandInitial(e.target.value);setBrandLimit(BRAND_PAGE_SIZE);}}
+          className={`${field} mb-2`}
+        >
+          <option value="">All initials</option>
+          {catalogueBrandInitials(brands).map(initial=><option key={initial} value={initial}>{initial}</option>)}
+        </select>}
         <select
           id={`${idPrefix}-filter-brand`}
           value={draft.brand}
@@ -163,10 +175,14 @@ function FilterForm({
           className={field}
         >
           <option value="">All brands</option>
-          {brands.map((b: any) => (
+          {brandOptions.choices.map(b => (
             <option key={b.id} value={b.slug}>{b.name}</option>
           ))}
         </select>
+        {brands.length>BRAND_PAGE_SIZE&&<div className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
+          <span role="status">{brandOptions.total===0?'No matching brands':`Showing ${brandOptions.shown} of ${brandOptions.total} brands`}</span>
+          {brandOptions.shown<brandOptions.total&&<button type="button" onClick={()=>setBrandLimit(n=>n+BRAND_PAGE_SIZE)} className="min-h-8 underline underline-offset-4">Show more</button>}
+        </div>}
       </div>
 
       <fieldset className="shop-refinements">
@@ -243,7 +259,7 @@ function activeCount(current: CurrentFilters): number {
     .filter(Boolean).length;
 }
 
-export function FiltersSidebar({ categories, brands, current, hasPrice = false, hasRating = false }: { categories: any[]; brands: any[]; current: CurrentFilters; hasPrice?: boolean; hasRating?: boolean }) {
+export function FiltersSidebar({ categories, brands, current, hasPrice = false, hasRating = false }: { categories: any[]; brands: CatalogueBrand[]; current: CurrentFilters; hasPrice?: boolean; hasRating?: boolean }) {
   const router = useRouter();
   const count = activeCount(current);
 
@@ -273,7 +289,7 @@ export function FiltersSidebar({ categories, brands, current, hasPrice = false, 
 }
 
 /** Mobile sheet: same form, one tap away. */
-export function MobileFilters({ categories, brands, current, hasPrice = false, hasRating = false }: { categories: any[]; brands: any[]; current: CurrentFilters; hasPrice?: boolean; hasRating?: boolean }) {
+export function MobileFilters({ categories, brands, current, hasPrice = false, hasRating = false }: { categories: any[]; brands: CatalogueBrand[]; current: CurrentFilters; hasPrice?: boolean; hasRating?: boolean }) {
   const [open, setOpen] = useState(false);
   const count = activeCount(current);
 
