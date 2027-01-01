@@ -1,3 +1,4 @@
+import {globalScopeErrors} from './global-market-scope';
 import { existsSync } from 'fs';
 import { join } from 'path';
 import { v4 as uuid } from 'uuid';
@@ -616,7 +617,7 @@ export function insertProduct(
   const inUrl = row.india_affiliate_url || generatedIndiaUrl;
   const usUrl = row.us_affiliate_url || generatedUsUrl;
   const globalUrl = row.global_affiliate_url || usUrl;
-  const legacyUrl = row.affiliate_url || usUrl || inUrl || globalUrl;
+  const legacyUrl = row.global_market_scope==='us_only'?'':row.affiliate_url || usUrl || inUrl || globalUrl;
 
   // ── ASIN identity: match alive → update in place; match deleted → refuse ──
   const asinMatch =
@@ -626,6 +627,7 @@ export function insertProduct(
   // A row for a product the panel deleted restores it (see findBinnedProduct).
   let restored = false;
   const binned = asinMatch ? null : findBinnedProduct(db, row, baseSlug, identity);
+  if(row.global_market_scope==='us_only'&&(asinMatch||binned))return {...base,error:'US-only staged imports are create-only; identity already exists.'};
   if (binned) {
     restoreFromBin(db, binned, row, userId, warnings, identity);
     restored = true;
@@ -651,6 +653,7 @@ export function insertProduct(
     : null;
   const match: { id: string; slug: string; name: string; status?: string } | null = asinMatch || binned || titleOwner;
   if (match) {
+    if(row.global_market_scope==='us_only')return {...base,error:'US-only staged imports are create-only; identity already exists.'};
     const asinMatch = match;
     const existing = prepareCached(db, 'SELECT * FROM products WHERE id = ?').get(asinMatch.id) as any;
     const sup = row.supplied ?? {};
@@ -759,6 +762,7 @@ export function insertProduct(
       ['global_tracking_id', keepOrDerived('global_tracking_id', row.global_tracking_id, row.us_asin ? 'alayainsider-20' : '', existing.global_tracking_id)],
       ['global_cta_label', keep(sup.global_cta_label, row.global_cta_label, existing.global_cta_label)],
       ['global_store_label', keep(sup.global_store_label, row.global_store_label, existing.global_store_label ?? '')],
+      ['global_market_scope', keep(sup.global_market_scope, row.global_market_scope ?? 'worldwide', existing.global_market_scope ?? 'worldwide')],
       ['global_active', keep(sup.global_active, row.global_active ? 1 : 0, existing.global_active)],
       ['india_affiliate_url', keepOrDerived('india_affiliate_url', inUrl, inUrl, existing.india_affiliate_url)],
       ['india_affiliate_network', keepOrDerived('india_affiliate_network', row.india_affiliate_network, indiaNetwork, existing.india_affiliate_network)],
@@ -785,6 +789,8 @@ export function insertProduct(
     ];
     // A nonblank supplied slug was checked for syntax and collision above.
     // The SQL shape stays stable across rows; only parameter values differ.
+    const scopeErrors=globalScopeErrors({...existing,...Object.fromEntries(cols),status:updatedStatus});
+    if(scopeErrors.length)return {...base,error:scopeErrors.join('; ')};
     if (updatedStatus === 'published' && existing.status !== 'published') {
       const blockers = validateProductPublish(Object.fromEntries(cols), existing);
       if (blockers.length > 0) {
@@ -962,6 +968,7 @@ export function insertProduct(
     ['global_tracking_id', row.global_tracking_id || (row.us_asin ? 'alayainsider-20' : '')],
     ['global_cta_label', row.global_cta_label || 'Explore Global Options'], ['global_active', row.global_active ? 1 : 0],
     ['global_store_label', row.global_store_label || ''],
+    ['global_market_scope', row.global_market_scope || 'worldwide'],
     ['india_affiliate_url', inUrl], ['india_affiliate_network', indiaNetwork],
     ['india_tracking_id', row.india_tracking_id || (row.india_asin ? 'alayainsider-21' : '')],
     ['india_cta_label', row.india_cta_label || 'Explore India'], ['india_active', row.india_active ? 1 : 0],
@@ -977,6 +984,8 @@ export function insertProduct(
     ['sync_source', row.sync_source || ''],
     ['created_by', userId], ['published_at', status === 'published' ? new Date().toISOString() : null],
   ];
+  const scopeErrors=globalScopeErrors({...Object.fromEntries(cols),status});
+  if(scopeErrors.length)return {...base,error:scopeErrors.join('; ')};
   if (status === 'published') {
     const blockers = validateProductPublish(Object.fromEntries(cols), null);
     if (blockers.length > 0) {

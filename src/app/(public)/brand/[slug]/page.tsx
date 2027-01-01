@@ -8,6 +8,7 @@ import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
@@ -46,20 +47,22 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   const brand = db.prepare('SELECT * FROM brands WHERE slug = ?').get(slug) as any;
   if (!brand) notFound();
 
+  const hdrs=await headers();
+  const geo=resolveVisitorStore(hdrs);
+  const region=regionalCatalogueSql(detectedCountry(geo)),plain=regionalCatalogueSql(detectedCountry(geo),'');
   const total = Number((db.prepare(`
     SELECT COUNT(*) AS total FROM products
-    WHERE brand_id = ? AND status = 'published' AND deleted_at IS NULL
+    WHERE brand_id = ? AND status = 'published' AND deleted_at IS NULL${plain}
   `).get(brand.id) as {total: number | string}).total);
   const rawProducts = db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name
     FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id
-    WHERE p.brand_id = ? AND p.status = 'published' AND p.deleted_at IS NULL
+    WHERE p.brand_id = ? AND p.status = 'published' AND p.deleted_at IS NULL${region}
     ORDER BY p.is_featured DESC, p.created_at DESC, p.id ASC LIMIT 24
   `).all(brand.id);
 
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
-  const hdrs = await headers();
-  const geo = resolveVisitorStore(hdrs);
+
   const products = (await enrichProductsWithLivePrice(rawProducts as any[], geo.store)).map(listingPhoto(db));
 
   return (

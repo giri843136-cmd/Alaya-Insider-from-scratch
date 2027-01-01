@@ -10,6 +10,7 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import PaidLinkTag from '@/components/public/PaidLinkTag';
 import CtaLink from '@/components/public/CtaLink';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
+import {detectedCountry,usOnlyVisible} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 import { comparisonDestination } from '@/lib/retailer-destination';
 import { parseIdList, parseStringList } from '@/lib/json-lists';
@@ -122,7 +123,8 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
   const hdrs = await headers();
   const geo = resolveVisitorStore(hdrs);
-  const enriched = await enrichProductsWithLivePrice(rawProducts, geo.store);
+  const country=detectedCountry(geo);
+  const enriched = (await enrichProductsWithLivePrice(rawProducts.filter(p=>usOnlyVisible(p.global_market_scope,country)), geo.store)).map(p=>({...p,visitor_country:country}));
   const products = enriched.map(p => ({ ...p, shop: comparisonDestination(p) }));
 
   return (
@@ -164,7 +166,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                 <CtaLink href={p.shop.href} productId={p.id} productSlug={p.slug}
                   destinationType={p.shop.destination_type} store={p.shop.store}
                   className="mt-4 inline-flex rounded-md bg-forest px-5 py-2 text-[13px] font-semibold text-white">
-                  {p.cta_text || 'Check Price'}
+                  {p.global_market_scope==='us_only'?'Check US price':(p.cta_text || 'Check Price')}
                 </CtaLink>
                 <PaidLinkTag className="mt-1" />
                 {/* TASK 27: >=14px, >=4.5:1 (was text-[10px] text-gray-400). */}
@@ -210,7 +212,7 @@ export default async function ComparisonPage({ params }: { params: Promise<{ slu
                       <CtaLink href={p.shop.href} productId={p.id} productSlug={p.slug}
                         destinationType={p.shop.destination_type} store={p.shop.store}
                         className="inline-block px-4 py-2 bg-accent text-white text-xs rounded-md hover:bg-accent-light transition-colors">
-                        {p.cta_text || 'Check Price'}
+                        {p.global_market_scope==='us_only'?'Check US price':(p.cta_text || 'Check Price')}
                       </CtaLink>
                       <PaidLinkTag className="mt-1" />
                       {/* TASK 27: >=14px, >=4.5:1 (was text-[10px] text-gray-400). */}

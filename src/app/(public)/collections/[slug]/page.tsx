@@ -8,6 +8,7 @@ import getDb from '@/lib/db';
 import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
+import {detectedCountry,regionalCatalogueSql,usOnlyVisible} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
@@ -82,7 +83,8 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
   // Geo-aware enrichment: India → .in, US → .com (fallback .in), others → .in.
   const hdrs = await headers();
   const geo = resolveVisitorStore(hdrs);
-  let products = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
+  const country=detectedCountry(geo),region=regionalCatalogueSql(country);
+  let products = await enrichProductsWithLivePrice((rawProducts as any[]).filter(p=>usOnlyVisible(p.global_market_scope,country)), geo.store);
 
   // Never ship a dead end: an empty collection (rule matched nothing, or
   // hand-stocked with retired rows) falls back to live catalogue picks on
@@ -94,7 +96,7 @@ export default async function CollectionPage({ params }: { params: Promise<{ slu
       ? db.prepare(`
           SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name
           FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id
-          WHERE p.status = 'published' AND p.deleted_at IS NULL AND p.name LIKE ?
+          WHERE p.status = 'published' AND p.deleted_at IS NULL${region} AND p.name LIKE ?
           ORDER BY p.is_featured DESC, p.created_at DESC, p.id ASC LIMIT 8
         `).all(`%${keyword}%`)
       : [];

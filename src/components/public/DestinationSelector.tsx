@@ -1,5 +1,6 @@
 'use client';
 
+import {usOnlyVisible} from '@/lib/global-market-scope';
 import { clickMarket, regionalLink } from '@/lib/retailer-destination';
 import { useState } from 'react';
 import PaidLinkTag from './PaidLinkTag';
@@ -60,6 +61,8 @@ interface Destination {
  */
 export default function DestinationSelector({ product, compact = false }: Props) {
   const p = product;
+  const usOnly=p.global_market_scope==='us_only';
+  const permitted=usOnlyVisible(p.global_market_scope,p.visitor_country);
   // Which destination the shopper just committed to. Rendered as a polite
   // status line; nothing is asked of the network, because the beacon must stay
   // fire-and-forget and the browser is about to hand the page over.
@@ -89,7 +92,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
     const amazon = identity.isAmazon;
     const countryLabel = regionOverride || (/^(?:tata\s*cliq|ajio)(?:\s|$|\.)/i.test(provider) ? 'India' : storeRegionLabel(identity, slot));
     const flag = !amazon
-      ? (countryLabel === 'India' ? '🇮🇳' : '🌍')
+      ? (countryLabel === 'India' ? '🇮🇳' : countryLabel==='United States'?'🇺🇸':'🌍')
       : provider === 'amazon.in' ? '🇮🇳'
       : provider === 'amazon.com' ? '🇺🇸'
       : '🌍';
@@ -107,14 +110,14 @@ export default function DestinationSelector({ product, compact = false }: Props)
     };
   };
 
-  const indiaDest = p.india_active
+  const indiaDest = !usOnly && p.india_active
     ? toDestination('in', regionalLink(p.india_affiliate_url, p.amazon_in_url))
     : null;
-  const usDest = p.global_active
-    ? toDestination('us', regionalLink(p.us_affiliate_url, p.amazon_us_url) || p.global_affiliate_url)
+  const usDest = permitted && p.global_active
+    ? toDestination('us',usOnly?p.global_affiliate_url:regionalLink(p.us_affiliate_url, p.amazon_us_url) || p.global_affiliate_url,undefined,undefined,usOnly?'United States':undefined)
     : null;
 
-  const extraDests = (Array.isArray(p.additional_retailers) ? p.additional_retailers : [])
+  const extraDests = (!usOnly && Array.isArray(p.additional_retailers) ? p.additional_retailers : [])
     .filter((entry: any) => entry && entry.active !== false && entry.active !== 0)
     .map((entry: any, idx: number) => {
       const countryStr = String(entry.country || entry.market || '').trim();
@@ -135,7 +138,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
   if (destinations.length === 0) {
     return (
       <div className="bg-gray-50 rounded-xl p-6 text-center">
-        <p className="text-sm text-gray-400">Shopping links are temporarily unavailable.</p>
+        <p className="text-sm text-gray-400">{usOnly?'This merchant serves United States shoppers only.':'Shopping links are temporarily unavailable.'}</p>
       </div>
     );
   }
@@ -214,7 +217,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
               Opens Amazon&apos;s shortened link — it takes you to the {d.provider} store.
             </p>
           )}
-          <p className="text-[12px] text-ink-muted mt-1 leading-relaxed">{honestPriceNote}</p>
+          <p className="text-[12px] text-ink-muted mt-1 leading-relaxed">{usOnly?'United States only. Confirm delivery eligibility with the merchant. '+honestPriceNote:honestPriceNote}</p>
           <div
             className={
               isPrimary

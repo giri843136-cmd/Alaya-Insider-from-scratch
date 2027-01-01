@@ -18,7 +18,8 @@ const fromFashion=`WITH RECURSIVE fashion(id) AS (
   FROM products p LEFT JOIN categories c ON c.id=p.category_id LEFT JOIN categories sc ON sc.id=p.subcategory_id
   WHERE p.status='published' AND p.deleted_at IS NULL AND COALESCE(p.availability,'')<>'out_of_stock'
     AND p.primary_image<>'' AND (p.category_id IN (SELECT id FROM fashion) OR p.subcategory_id IN (SELECT id FROM fashion))
-    AND (p.india_active=1 OR p.global_active=1)`;
+    AND (p.india_active=1 OR p.global_active=1)
+    AND COALESCE(p.global_market_scope,'worldwide')<>'us_only'`;
 function read(row:Row,cataloguePhoto:ReturnType<typeof photoResolver>):Item|null{
   if(!validSlug(row.slug)||!row.name||!row.primary_image)return null;
   // A supplier may attach a different variant. Never show those pixels as this SKU.
@@ -49,6 +50,7 @@ function catalogue(db:Database.Database){
       ROW_NUMBER() OVER (PARTITION BY category_id,subcategory_id,india_active,global_active
         ORDER BY created_at DESC,id DESC) AS newest FROM products
       WHERE status='published' AND deleted_at IS NULL AND COALESCE(availability,'')<>'out_of_stock'
+        AND COALESCE(global_market_scope,'worldwide')<>'us_only'
         AND primary_image<>'' AND (india_active=1 OR global_active=1)
         AND (category_id IN (SELECT id FROM fashion) OR subcategory_id IN (SELECT id FROM fashion))
     ) ranked WHERE position_in_group<=240 OR newest<=24

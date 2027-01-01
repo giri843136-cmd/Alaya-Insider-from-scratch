@@ -38,7 +38,7 @@ const defaultProduct = {
   buying_advice: '', tags: [] as string[], status: 'draft',
   is_featured: false, is_trending: false, is_editors_pick: false,
   affiliate_url: '', marketplace: '', affiliate_network: '', tracking_id: '', cta_text: 'Check Price',
-  global_affiliate_url: '', global_affiliate_network: '', global_tracking_id: '', global_cta_label: 'Explore Global Options', global_store_label: '', global_active: true,
+  global_affiliate_url: '', global_affiliate_network: '', global_tracking_id: '', global_cta_label: 'Explore Global Options', global_store_label: '', global_market_scope: 'worldwide', global_active: true,
   india_affiliate_url: '', india_affiliate_network: '', india_tracking_id: '', india_cta_label: 'Explore India', india_store_label: '', india_active: true,
   us_affiliate_url: '',
   seo_title: '', seo_description: '', canonical_url: '', focus_keyword: '',
@@ -127,7 +127,7 @@ export default function ProductEditor({ productId }: Props) {
               is_trending: !!p.is_trending, is_editors_pick: !!p.is_editors_pick,
               affiliate_url: p.affiliate_url || '', marketplace: p.marketplace || '',
               global_affiliate_url: p.global_affiliate_url || '', global_affiliate_network: p.global_affiliate_network || '',
-              global_tracking_id: p.global_tracking_id || '', global_cta_label: p.global_cta_label || 'Explore Global Options', global_store_label: p.global_store_label || '', global_active: !!p.global_active,
+              global_tracking_id: p.global_tracking_id || '', global_cta_label: p.global_cta_label || 'Explore Global Options', global_store_label: p.global_store_label || '', global_market_scope: p.global_market_scope || 'worldwide', global_active: !!p.global_active,
               india_affiliate_url: p.india_affiliate_url || '', india_affiliate_network: p.india_affiliate_network || '',
               india_tracking_id: p.india_tracking_id || '', india_cta_label: p.india_cta_label || 'Explore India', india_store_label: p.india_store_label || '', india_active: !!p.india_active,
               us_affiliate_url: p.us_affiliate_url || '',
@@ -882,6 +882,13 @@ export default function ProductEditor({ productId }: Props) {
                 <label className="flex items-center gap-2 text-sm text-gray-600">
                   <input type="checkbox" checked={form.global_active !== false} onChange={e => setForm(f => ({ ...f, global_active: e.target.checked }))} /> Active
                 </label>
+                <label className="block text-xs font-medium mt-2">Verified merchant service area
+                  <select value={form.global_market_scope} onChange={e=>setForm(f=>({...f,global_market_scope:e.target.value}))} className="w-full px-3 py-2 border border-gray-200 rounded-md text-sm">
+                    <option value="worldwide">Existing Global / worldwide routing</option>
+                    <option value="us_only">United States only (draft staging)</option>
+                  </select>
+                </label>
+                {form.global_market_scope==='us_only'&&<p className="text-xs text-amber-700">Keep this merchant in draft. Set USD, use only the Global merchant link, and turn India off. Regional publication is not enabled yet.</p>}
               </div>
               <div className="space-y-3">
                 <div><label className="text-xs font-medium text-gray-500 mb-1 block">Global Affiliate URL</label>

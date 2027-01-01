@@ -66,6 +66,7 @@ export function initializeDatabase() {
       global_affiliate_url TEXT DEFAULT '', global_affiliate_network TEXT DEFAULT '',
       global_tracking_id TEXT DEFAULT '', global_cta_label TEXT DEFAULT 'Explore Global Options',
       global_store_label TEXT DEFAULT '',
+      global_market_scope TEXT NOT NULL DEFAULT 'worldwide' CHECK(global_market_scope IN ('worldwide','us_only') AND (global_market_scope <> 'us_only' OR status <> 'published')),
       global_active INTEGER DEFAULT 1,
       india_affiliate_url TEXT DEFAULT '', india_affiliate_network TEXT DEFAULT '',
       india_tracking_id TEXT DEFAULT '', india_cta_label TEXT DEFAULT 'Explore India',
@@ -493,6 +494,8 @@ export function initializeDatabase() {
   // storefront the column serves for an opaque Amazon short link) — never
   // "Retailer", never the short-link host. See src/lib/store-labels.ts.
   try { db.exec(`ALTER TABLE products ADD COLUMN global_store_label TEXT DEFAULT ''`); } catch {}
+  // Phase 1: explicit, persisted US-only merchant scope, draft-only at the DB boundary.
+  try { db.exec(`ALTER TABLE products ADD COLUMN global_market_scope TEXT NOT NULL DEFAULT 'worldwide' CHECK(global_market_scope IN ('worldwide','us_only') AND (global_market_scope <> 'us_only' OR status <> 'published'))`); } catch {}
   try { db.exec(`ALTER TABLE products ADD COLUMN india_store_label TEXT DEFAULT ''`); } catch {}
 
   // UNIT J (owner, 2026-09-26): recorded image provenance. '' = UNVERIFIED —

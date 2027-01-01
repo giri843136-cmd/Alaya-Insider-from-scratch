@@ -6,6 +6,7 @@ import { safeOutboundUrl } from '@/lib/outbound-url';
 import { clickMarket } from '@/lib/retailer-destination';
 import { withAffiliateTracking } from '@/lib/outbound-url';
 import { getClientIP, rateLimit } from '@/lib/rate-limit';
+import {detectedCountry,usOnlyVisible} from '@/lib/global-market-scope';
 import { resolveVisitorStore } from '@/lib/geo';
 
 
@@ -46,6 +47,8 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   // Try product slug — only published products may generate affiliate traffic
   const product = db.prepare("SELECT * FROM products WHERE slug = ? AND status = 'published' AND deleted_at IS NULL").get(slug) as any;
   if (product) {
+    if(product.global_market_scope==='us_only'&&(destination==='india'||!usOnlyVisible(product.global_market_scope,detectedCountry(resolveVisitorStore(req.headers)))))
+      return NextResponse.json({error:'This merchant serves United States shoppers only.'},{status:404,headers:{'Cache-Control':'no-store'}});
     const device = /mobile/i.test(ua) ? 'mobile' : /tablet/i.test(ua) ? 'tablet' : 'desktop';
 
     // Determine the redirect URL FIRST, then record.
@@ -60,9 +63,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
     // during admin writes/imports. Legacy or manually modified database rows
     // must never turn /go/<slug> into a javascript:, data:, credential-bearing,
     // or malformed redirect.
-    const indiaEnabled = product.india_active !== 0;
+    const indiaEnabled = product.global_market_scope!=='us_only'&&product.india_active !== 0;
     const globalEnabled = product.global_active !== 0;
-    const candidates = destination === 'india'
+    const candidates=product.global_market_scope==='us_only'?(globalEnabled?[product.global_affiliate_url]:[]):destination === 'india'
       ? [
           ...(indiaEnabled ? [product.india_affiliate_url] : []),
           ...(globalEnabled ? [product.global_affiliate_url, product.us_affiliate_url, product.affiliate_url] : []),
@@ -80,7 +83,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
         .run(uuid(), product.id, market, sourcePage, device, ua, sourcePage);
       db.prepare(`INSERT INTO amazon_clicks (id, product_id, store, country, created_at)
         VALUES (?, ?, ?, ?, datetime('now'))`)
-        .run(uuid(), product.id, store, visitor.country);
+        .run(uuid(), product.id, store,product.global_market_scope==='us_only'&&!detectedCountry(visitor)?'Unknown':visitor.country);
 
       // Update counters
       db.prepare('UPDATE products SET click_count = click_count + 1 WHERE id = ?').run(product.id);
@@ -105,6 +108,9 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
   // Try affiliate_links table
   const link = db.prepare('SELECT * FROM affiliate_links WHERE slug = ? AND is_active = 1').get(slug) as any;
   if (link) {
+    // Direct legacy alias must not expose a staged US-only draft.
+    if(link.product_id&&db.prepare("SELECT id FROM products WHERE id=? AND global_market_scope='us_only'").get(link.product_id))
+      return NextResponse.json({error:'This regional merchant offer is not published.'},{status:404,headers:{'Cache-Control':'no-store'}});
     const safeDestination = safeOutboundUrl(link.destination_url);
     if (safeDestination) {
       const dest = new URL(safeDestination);

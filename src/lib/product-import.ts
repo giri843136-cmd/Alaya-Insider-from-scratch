@@ -6,6 +6,7 @@ import { normalizeImageSource } from '@/lib/image-provenance';
 import { isPermittedSupplierImageLink, LINKED_IMAGE_SOURCE } from './linked-supplier-images';
 import { findReplacementCharFieldErrors } from '@/lib/product-write-validation';
 import { mpIdFromSlug, mpIdFromUrl } from './mp-id';
+import { globalMarketScope,globalScopeErrors,type GlobalMarketScope } from './global-market-scope';
 
 /**
  * Bulk product import from CSV — parsing + validation (pure, no DB).
@@ -60,7 +61,7 @@ export const IMPORT_COLUMNS = [
   'test_period', 'reviewer_name', 'reviewer_date', 'test_method', 'verdict',
   // Destination configuration
   'global_active', 'global_affiliate_url', 'global_affiliate_network', 'global_tracking_id', 'global_cta_label',
-  'global_store_label',
+  'global_store_label', 'global_market_scope',
   'us_affiliate_url',
   'india_active', 'india_affiliate_url', 'india_affiliate_network', 'india_tracking_id', 'india_cta_label',
   'india_store_label',
@@ -157,6 +158,7 @@ const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   global_tracking_id: 'sample-global-tracking-id',
   global_cta_label: 'Shop Globally',
   global_store_label: '',
+  global_market_scope: 'worldwide',
   us_affiliate_url: 'https://www.amazon.com/dp/B0SAMPLE02?tag=sample-20',
   india_active: 'yes',
   india_affiliate_url: 'https://www.amazon.in/dp/B0SAMPLE01?tag=sample-21',
@@ -253,6 +255,7 @@ export interface ImportRow {
    * rule in src/lib/store-labels.ts decides (owner, 2026-11-30).
    */
   global_store_label: string;
+  global_market_scope?: GlobalMarketScope;
   us_affiliate_url: string;
   india_active: boolean;
   india_affiliate_url: string;
@@ -1056,6 +1059,14 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
     const globalActive = parseBooleanCell(safeCol(cells, 'global_active'), 'global_active', true, errors);
     const indiaActive = parseBooleanCell(safeCol(cells, 'india_active'), 'india_active', true, errors);
     const currency = safeCol(cells, 'currency');
+    const globalScope=globalMarketScope(safeCol(cells, 'global_market_scope'));
+    if(!globalScope)errors.push('Invalid global_market_scope: use worldwide or us_only.');
+    if(globalScope==='us_only'){
+      if(status!=='draft')errors.push('US-only scope requires explicit draft status.');
+      errors.push(...globalScopeErrors({global_market_scope:globalScope,status,global_active:globalActive,india_active:indiaActive,
+        global_affiliate_url:globalAffiliateUrl,global_store_label:safeCol(cells,'global_store_label'),global_affiliate_network:safeCol(cells,'global_affiliate_network'),india_affiliate_url:indiaAffiliateUrl,
+        india_asin:indiaAsin,us_asin:usAsin,us_affiliate_url:usAffiliateUrl,affiliate_url:safeCol(cells,'affiliate_url'),currency}));
+    }
     if (currency && !/^[A-Za-z]{3}$/.test(currency)) errors.push('currency must be a three-letter code such as INR or USD');
 
     // UNIT 1: unknown columns are a NAMED warning on every row that has
@@ -1154,6 +1165,7 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       global_tracking_id: safeCol(cells, 'global_tracking_id'),
       global_cta_label: safeCol(cells, 'global_cta_label'),
       global_store_label: safeCol(cells, 'global_store_label'),
+      global_market_scope: globalScope ?? 'worldwide',
       us_affiliate_url: usAffiliateKept,
       india_active: indiaActive,
       india_affiliate_url: indiaAffiliateUrl,

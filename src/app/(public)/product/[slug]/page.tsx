@@ -4,6 +4,7 @@ import { recommendationAudience, recommendationClass, sameRecommendationAudience
 import { productTypeFilter, SEARCH_PHOTO_ORDER } from '@/lib/product-search-relevance';
 import {listingPhoto} from '@/lib/supplier-photo-lookup';
 import OutfitPreview from '@/components/looks/OutfitPreview';
+import {detectedCountry,usOnlyVisible} from '@/lib/global-market-scope';
 import {shoppingMarkets} from '@/lib/shopping-markets';
 import {describe,validSlug,fashionGroup} from '@/lib/wardrobe';
 import { fitting } from '@/lib/fitting';
@@ -97,7 +98,7 @@ const getProduct = cache(async function getProduct(slug: string) {
   // Main product + related in one enrichment pass (batched, 1h cache, graceful fallback)
   const [mainEnriched, relatedWithPrices] = await Promise.all([
     enrichProductsWithLivePrice([product], geo.store),
-    enrichProductsWithLivePrice(related.filter(p=>shoppingMarkets(p)&(geo.store==='in'?1:2))
+    enrichProductsWithLivePrice(related.filter(p=>usOnlyVisible(p.global_market_scope,detectedCountry(geo))&&(shoppingMarkets(p)&(geo.store==='in'?1:2)))
       .filter(p=>!specificationConflict(p)).slice(0,24), geo.store),
   ]);
   const enriched = mainEnriched[0];
@@ -194,22 +195,23 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const { product, related, geo } = data;
 
   const availability = String((product as any).availability || '');
-  const soldOut = availability === 'out_of_stock';
+  const eligible=usOnlyVisible(product.global_market_scope,detectedCountry(geo));
+  const soldOut = eligible && availability === 'out_of_stock';
   // A price pair alone is not proof of a current offer. Require the latest
   // successful check from the same source, without exposing ledger fields.
-  const evidence = !soldOut && !product.conflict && product.sync_source && [1,2].includes(shoppingMarkets(product))
+  const evidence = eligible && !soldOut && !product.conflict && product.sync_source && [1,2].includes(shoppingMarkets(product))
     ? retailerEvidence(getDb().prepare(`SELECT last_result,last_availability,checked_at,changed_at,
       last_price,previous_price,currency FROM product_market_sync WHERE product_id=? AND source=?`)
       .get(product.id,product.sync_source) as Parameters<typeof retailerEvidence>[0],product)
     : null;
-  const inStock = availability === 'in_stock' && evidence;
-  const styleable=fashionGroup(product.category_name) && !soldOut && !product.conflict && product.primary_image && validSlug(product.slug) &&
+  const inStock = eligible && availability === 'in_stock' && evidence;
+  const styleable=eligible && fashionGroup(product.category_name) && !soldOut && !product.conflict && product.primary_image && validSlug(product.slug) &&
     shoppingMarkets(product)>0 &&
     describe(product.name,product.category_name||'',product.subcategory_name||'');
   const fitNote=buyingNoteForQuery(product.name);
-  const canPair = !soldOut && !product.conflict && !fashionGroup(product.category_name);
+  const canPair = eligible && !soldOut && !product.conflict && !fashionGroup(product.category_name);
   const checks = canPair ? purchaseChecks(product.name) : null;
-  const extras = canPair ? complements(product, getDb(), geo.store==='in'?1:2) : null;
+  const extras = canPair ? complements(product, getDb(), geo.store==='in'?1:2,detectedCountry(geo)) : null;
   const priceDropped = inStock && evidence?.reduced;
   // UNIT R: the visible strings pass the SAME shared display gate as the head
   // (one decision for every emitted product description). An emptied field
@@ -338,6 +340,8 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 brand_name: product.brand_name,
                 india_store_label: product.india_store_label,
                 global_store_label: product.global_store_label,
+                global_market_scope: product.global_market_scope,
+                visitor_country:detectedCountry(geo),
                 india_active: product.india_active,
                 global_active: product.global_active,
                 india_affiliate_url: product.india_affiliate_url,
