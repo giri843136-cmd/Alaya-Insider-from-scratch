@@ -1,4 +1,5 @@
 import Database from 'better-sqlite3';
+import {TAXONOMY_V1} from '../taxonomy-v1';
 import {authoredSearchShelf,authoredShelfFilter,productTypeFilter,productTypeIntent,productTypeMatchesName} from '../product-search-relevance';
 import {searchPublishedProducts} from '../search-index';
 import {buildSuggestions,type SuggestCatalog} from '../search-suggest';
@@ -72,4 +73,12 @@ test('suggestion rail lists actual shelf products and category, never unrelated 
  const polos=buildSuggestions(catalog,query).suggestions;
  expect(polos.some(x=>x.href.endsWith('/right-polo'))).toBe(true);
  expect(polos.some(x=>x.href.endsWith('/wrong-tee'))).toBe(false);
+});
+
+test('reviewed shelf identity agrees with authored taxonomy, not an inferred keyword mapping',()=>{
+ const shelf=authoredSearchShelf('Handcrafted Home Accents')!;
+ const leaf=TAXONOMY_V1.find(x=>x.id==='ALY00406')!;
+ const parent=TAXONOMY_V1.find(x=>x.id===leaf.parent)!;
+ const root=TAXONOMY_V1.find(x=>x.id===parent.parent)!;
+ expect([leaf.name,leaf.slug,parent.slug,root.slug]).toEqual([shelf.name,shelf.slug,shelf.parentSlug,shelf.departmentSlug]);
 });
