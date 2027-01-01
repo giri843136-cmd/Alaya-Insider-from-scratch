@@ -1,19 +1,19 @@
 {
   "identityVersion": 1,
-  "commit": "6c7f684fb5ed887f12c64130fd62448383a838a9",
-  "branch": "fix/offsite-backup-compress-snapshot-20270102-stacked",
-  "committedAt": "2027-01-02T00:35:26+05:30",
+  "commit": "44ada83b375b74c56c9a025974ead4da3094e009",
+  "branch": "fix/vcommission-product-subid-20270102-stacked",
+  "committedAt": "2027-01-02T00:35:27+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-01T19:05:27.342Z",
+  "generatedAt": "2027-01-01T19:05:28.350Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2561,
-  "digest": "09d290142457537d68ae0fa6aa43e5b5d36b407e393388236bc2f1a4e936bf1b",
+  "fileCount": 2563,
+  "digest": "0b9da08f48301b5e055aa914689746d53a74c5124a99cf3ebce8dec2c46d5666",
   "files": [
     {
       "p": ".env.example",
-      "h": "508969a3a89e379d191801187572181a3639d6bccf470aa51e1f5ed7972204cf",
-      "s": 4648
+      "h": "ab901f54f3fc3fbb15689231c913c9ccd5a0650cf33ecbdefa7fd4fdaaf96048",
+      "s": 4877
     },
     {
       "p": ".freebuff/project-id",
@@ -767,8 +767,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "fe4e90d40fdf7752d7add837256d4afb0eb3d69a1b533e9ffff362f84b88db25",
-      "s": 44701
+      "h": "9561ee868c0db06dbb990789cc964a77a48e45a68ad6f50886d090c86bfc6956",
+      "s": 45393
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -947,8 +947,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "d12b33546f6bb0f6ac3760d61691e188fd9c54777316c7fd6c262ec2406c98c5",
-      "s": 26215
+      "h": "299bb513c80e4cd0893e9d3946e7098c588b3f084ec48da9746db999de9e2086",
+      "s": 26470
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -959,6 +959,11 @@
       "p": "docs/VCCOMMISSION-IMPORT.md",
       "h": "ff85081459f0cc763e30ff8971b6ba5922725e326d7eb4ee20665c816800a91d",
       "s": 5220
+    },
+    {
+      "p": "docs/VCOMMISSION-SUBID.md",
+      "h": "7f5413c733d171b1c11b9bcdde50c8c0b4fcdd0bd6218356ee7dbdd268bc61cc",
+      "s": 2224
     },
     {
       "p": "docs/production-baseline-2026-11-27/live-products.json",
@@ -7697,8 +7702,8 @@
     },
     {
       "p": "src/app/admin/analytics/Priority.tsx",
-      "h": "3b7bdf93f432c6eab36fb077087487e88bb086918ebb6f04d8a988a176694a10",
-      "s": 5545
+      "h": "8a41dbeaecfc15e33cad0fb3011613f93d2672fd8a444cb12063d90299bc0499",
+      "s": 5579
     },
     {
       "p": "src/app/admin/analytics/page.tsx",
@@ -11316,6 +11321,11 @@
       "s": 5016
     },
     {
+      "p": "src/lib/__tests__/vcommission-subid.test.ts",
+      "h": "407d516ac62d3382c87cb66cea817bca5edd709d98231156b0287d9265fd11f4",
+      "s": 4484
+    },
+    {
       "p": "src/lib/__tests__/verify-db-backup.guard.test.ts",
       "h": "5f26a9b02cb68ce7ca0ac38cff0f9bdd05353eac148de79bb638bafaf4dd21b3",
       "s": 19781
@@ -11407,8 +11417,8 @@
     },
     {
       "p": "src/lib/agent-markdown.ts",
-      "h": "a551218f7cb59a28c4a75d2f7d289f38c6e6cfb8f043efb763bec02059da3d02",
-      "s": 14762
+      "h": "185d35ba90045826e8ccbdbd60e4ca0ea114b717549c28163a94a2de5657c486",
+      "s": 14935
     },
     {
       "p": "src/lib/amazon-link-fixes.ts",
@@ -11647,8 +11657,8 @@
     },
     {
       "p": "src/lib/commission-match.ts",
-      "h": "7c2f1b5bc4668138a252c1cafba1aec5ccc0bb858ee8bd638fe1291b3df5c616",
-      "s": 1739
+      "h": "e082ff6ecbab590f966a9381eb1e1aa0a05d34ea27340e3db005b79e49314dec",
+      "s": 2163
     },
     {
       "p": "src/lib/compare-basket.ts",
@@ -12132,8 +12142,8 @@
     },
     {
       "p": "src/lib/outbound-url.ts",
-      "h": "53673380360e439513d05c26b3c9eecf3831c915fa73bfd0a18c193af8f9cae3",
-      "s": 4721
+      "h": "2cf8ba46aaa56c14e9f12253ed986ee186ca5b3be8c923b50a6e8f2cbaf68acf",
+      "s": 6465
     },
     {
       "p": "src/lib/outfits.ts",
