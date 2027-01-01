@@ -1,7 +1,6 @@
-import fs from 'fs';
 import path from 'path';
 import getDb from '@/lib/db';
-import { buildCatalogueSnapshot, type CatalogueSnapshot } from '@/lib/catalogue-snapshot';
+import { writeCatalogueSnapshotAtomic } from '@/lib/catalogue-snapshot';
 import { persistentSeedPath } from '@/lib/db-path';
 
 /**
@@ -78,14 +77,6 @@ export function resetSeedRefreshState(): void {
   failures.length = 0;
 }
 
-function writeAtomic(target: string, snapshot: CatalogueSnapshot): void {
-  const dir = path.dirname(target);
-  fs.mkdirSync(dir, { recursive: true });
-  const tmp = path.join(dir, `.${path.basename(target)}.${process.pid}.tmp`);
-  fs.writeFileSync(tmp, `${JSON.stringify(snapshot, null, 1)}\n`);
-  fs.renameSync(tmp, target); // atomic on the same filesystem
-}
-
 /**
  * Write the catalogue as it stands right now. Returns what happened; never throws.
  */
@@ -111,13 +102,12 @@ export function refreshPersistedSeedNow(why = 'write'): SeedRefreshResult {
       };
       return lastResult;
     }
-    const snapshot = buildCatalogueSnapshot(getDb());
-    writeAtomic(target, snapshot);
+    const products = writeCatalogueSnapshotAtomic(getDb(), target);
     lastWriteAt = Date.now();
     lastResult = {
       written: true,
       file: path.basename(target),
-      products: snapshot.products.length,
+      products,
       reason: why,
       at: new Date().toISOString(),
     };
