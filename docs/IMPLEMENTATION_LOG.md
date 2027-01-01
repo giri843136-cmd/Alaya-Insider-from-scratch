@@ -305,3 +305,7 @@ Inventory of the private bucket (read-only): 36 backups, 4,637 MB, newest 2026-1
 ### 2027-01-02 | vCommission product sub-ID on 0a1aab2
 
 Flagged and off by default. `withAffiliateTracking` appends `p1` (the GA4 `funnel_item_id`) to exact-shape vCommission links when the build sets `NEXT_PUBLIC_VCOMMISSION_SUBID=p1`. Unknown or signed formats stay as stored. Agent Markdown now uses the same helper, which also repairs a missing Amazon tag there. Commission import resolves the sub-ID. Offline dry run on 93 links stored in the repository: 0 changed with the flag off, 93 appended with the flag on, original text preserved in all. No database, catalogue or live change. The Facebook `cid` tag is untouched pending vCommission confirmation. See docs/VCOMMISSION-SUBID.md.
+
+### 2027-01-02 | vCommission panel check on the sub-ID branch
+
+The panel's SubID Report groups by `source`, so the setting now accepts `source` as well as `p1`. Added a separate, off-by-default setting to remove Tata CLiQ's Facebook remarketing tag after reading the campaign's validation terms. Both wait for vCommission's confirmation.
