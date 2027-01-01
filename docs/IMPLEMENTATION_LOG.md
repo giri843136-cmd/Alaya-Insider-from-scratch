@@ -293,3 +293,7 @@ Admin Analytics now includes PhotoHoldControls and the owner-only catalogue/phot
 ### 2027-01-01 | Owner review for unresolved photo drafts on efbb992
 
 PhotoHoldControls and the photo-restore route use photo-recycle.ts to preview verified holds in ranges of up to 1,000. Signed ranges are rechecked inside each transaction. Recycle records include tombstones, a private receipt and audit log. Only unchanged draft conflicts qualify. Standard recycle recovery is available for 90 days. No automatic move on deploy. TypeScript, targeted lint and 16 focused tests passed. Live use requires a separate owner action.
+
+### 2027-01-02 | Pre-deploy copy retention on 0a1aab2
+
+Read-only Hostinger listing: 67 uncompressed database copies, 37.6 GB, written by builds on 31 December and 1 January. The plan allows 50 GB. `scripts/predeploy-backup.mjs` now reports the total on every build and, only when the owner sets `ALAYA_PREDEPLOY_KEEP` to 3 or more, keeps that many newest copies after verifying the new one. Nothing was deleted on the host. First cleanup needs owner approval.
