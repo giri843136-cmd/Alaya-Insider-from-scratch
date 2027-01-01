@@ -1,7 +1,7 @@
 'use client';
 
 import { keys, labels, options } from '@/lib/shop-filters';
-import { BRAND_PAGE_SIZE, catalogueBrandChoices, catalogueBrandInitials, catalogueHref, type CatalogueBrand, type CurrentFilters } from '@/lib/catalogue-controls';
+import { BRAND_PAGE_SIZE, catalogueBrandChoices, catalogueBrandInitials, catalogueHref, type CatalogueBrand, type CatalogueCategory, type CurrentFilters } from '@/lib/catalogue-controls';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 
@@ -77,7 +77,7 @@ function FilterForm({
   onCommit,
   idPrefix = 'desktop',
 }: {
-  categories: any[];
+  categories: CatalogueCategory[];
   brands: CatalogueBrand[];
   current: CurrentFilters;
   hasPrice?: boolean;
@@ -150,10 +150,10 @@ function FilterForm({
           className={field}
         >
           <option value="">All departments</option>
-          {categories.filter((c: any) => !c.parent_name).map((c: any) => (
+          {categories.filter((c) => !c.parent_name).map((c) => (
             <option key={c.slug} value={c.slug}>{c.name}</option>
           ))}
-          {categories.some((c: any) => c.parent_name) && <optgroup label="Categories">{categories.filter((c: any) => c.parent_name).map((c: any) => <option key={c.slug} value={c.slug}>{c.parent_name} · {c.name}</option>)}</optgroup>}
+          {categories.some((c) => c.parent_name) && <optgroup label="Categories">{categories.filter((c) => c.parent_name).map((c) => <option key={c.slug} value={c.slug}>{c.parent_name} · {c.name}</option>)}</optgroup>}
         </select>
       </div>
 
@@ -176,7 +176,7 @@ function FilterForm({
         >
           <option value="">All brands</option>
           {brandOptions.choices.map(b => (
-            <option key={b.id} value={b.slug}>{b.name}</option>
+            <option key={b.slug} value={b.slug}>{b.name}</option>
           ))}
         </select>
         {brands.length>BRAND_PAGE_SIZE&&<div className="mt-2 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
@@ -259,7 +259,7 @@ function activeCount(current: CurrentFilters): number {
     .filter(Boolean).length;
 }
 
-export function FiltersSidebar({ categories, brands, current, hasPrice = false, hasRating = false }: { categories: any[]; brands: CatalogueBrand[]; current: CurrentFilters; hasPrice?: boolean; hasRating?: boolean }) {
+export function FiltersSidebar({ categories, brands, current, hasPrice = false, hasRating = false }: { categories: CatalogueCategory[]; brands: CatalogueBrand[]; current: CurrentFilters; hasPrice?: boolean; hasRating?: boolean }) {
   const router = useRouter();
   const count = activeCount(current);
 
@@ -289,7 +289,7 @@ export function FiltersSidebar({ categories, brands, current, hasPrice = false, 
 }
 
 /** Mobile sheet: same form, one tap away. */
-export function MobileFilters({ categories, brands, current, hasPrice = false, hasRating = false }: { categories: any[]; brands: CatalogueBrand[]; current: CurrentFilters; hasPrice?: boolean; hasRating?: boolean }) {
+export function MobileFilters({ categories, brands, current, hasPrice = false, hasRating = false }: { categories: CatalogueCategory[]; brands: CatalogueBrand[]; current: CurrentFilters; hasPrice?: boolean; hasRating?: boolean }) {
   const [open, setOpen] = useState(false);
   const count = activeCount(current);
 

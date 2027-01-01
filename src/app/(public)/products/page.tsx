@@ -13,6 +13,7 @@ import { canonicalFor, canonicalMeta, ogMeta } from '@/lib/seo';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { normalizeSearchInput } from '@/lib/search-input';
+import { catalogueFilterChoices } from '@/lib/catalogue-controls';
 
 // Clean catalogue pages contain distinct product links. Google recommends a
 // self-canonical URL for each page of pagination, while user-generated filter
@@ -109,6 +110,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   const budget = parseBudget(query.search, store);
   const data = await getProductsPageData({...query, store});
   const facets = getFilterFacets();
+  const filterChoices = catalogueFilterChoices(facets);
   const total = data.total;
 
   const hasFilters = Boolean(
@@ -231,8 +233,8 @@ export default async function ProductsPage({ searchParams }: Props) {
 
       <div className="flex gap-10">
         <FiltersSidebar
-          categories={facets.categories}
-          brands={facets.brands}
+          categories={filterChoices.categories}
+          brands={filterChoices.brands}
           current={currentFilters}
           hasPrice={facets.hasPrice}
           hasRating={facets.hasRating}
@@ -243,7 +245,7 @@ export default async function ProductsPage({ searchParams }: Props) {
         <div className="min-w-0 flex-1">
           {/* Mobile toolbar */}
           <div className="mb-5 flex items-center justify-between gap-3 lg:hidden">
-            <MobileFilters categories={facets.categories} brands={facets.brands} current={currentFilters} hasPrice={facets.hasPrice} hasRating={facets.hasRating} />
+            <MobileFilters categories={filterChoices.categories} brands={filterChoices.brands} current={currentFilters} hasPrice={facets.hasPrice} hasRating={facets.hasRating} />
             <SortSelect current={query.sort} searching={!!query.search && !query.atelier} hasPrice={facets.hasPrice} hasRating={facets.hasRating} />
           </div>
 
