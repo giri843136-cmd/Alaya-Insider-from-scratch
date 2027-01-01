@@ -8,7 +8,7 @@ const proof={version:'alaya-cj-us-source-v1',program_id:'7889430',source_product
  source_retrieved_at:'2027-01-01T11:50:00Z',provider_modified_at:'2027-01-01T10:00:00Z',program_observed_at:'2027-01-01T11:00:00Z',
  source_last_updated:'2026-12-31T10:00:00-08:00',media_id:'01234567-89ab-cdef-0123-456789abcdef',original_sha256:'c'.repeat(64),operator_attested:true};
 const rawFields=Array<string>(87).fill('');
-Object.assign(rawFields,{0:'Abracadabra NYC',1:'https://abracadabranyc.com/',2:'Shopify Feed via ExportFeed',3:proof.source_last_updated,4:proof.source_product_id,5:proof.source_title,7:proof.tracking_url,9:proof.image_url,12:'in_stock',15:'19.99 USD',25:'Example Brand',42:'123456'});
+Object.assign(rawFields,{0:'Abracadabra NYC',1:'https://abracadabranyc.com/',2:'Shopify Feed via ExportFeed',3:proof.source_last_updated,4:proof.source_product_id,5:proof.source_title,6:'A simple fictional seasonal decoration for display.',7:proof.tracking_url,9:proof.image_url,12:'in_stock',15:'19.99 USD',25:'Example Brand',42:'123456'});
 const rawRecord=Buffer.from(rawFields.map(v=>'"'+v.replace(/"/g,'""')+'"').join(',')+'\n');
 Object.assign(proof,{source_header_sha256:'3cbb0db1767aefe60b9bdbe8b0ec445498aabe908df6c206bfe9cee6f58e534d',source_record_base64:rawRecord.toString('base64'),source_row_sha256:createHash('sha256').update(rawRecord).digest('hex'),physical_line_end:12});
 test('accepts exact asserted programme, source fields and merchant image path',()=>{

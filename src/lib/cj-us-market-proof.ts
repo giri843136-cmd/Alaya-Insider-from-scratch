@@ -26,6 +26,9 @@ function timestamp(v:unknown):number|null{
   if(typeof v!=='string'||!/^\d{4}-\d{2}-\d{2}T\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)$/.test(v))return null;
   const t=Date.parse(v);return Number.isFinite(t)?t:null;
 }
+// Conservative programme-specific source screen: regulated/adult/violent or rental products stay out.
+const titleRestricted=/\b(?:weapons?|knives|knife|swords?|daggers?|guns?|rifles?|pistols?|axes?|hatchets?|machetes?|scythes?|chainsaws?|blades?|bullets?|harpoons?|whips?|batons?|ammunition|airsoft|bb gun|bow and arrow|crossbows?|grenades?|bombs?|explosives?|fireworks?|igniters?|pyrotechnics?|taser|stun gun|pepper spray|brass knuckles|razor|razors|nunchucks?|lightsabers?|fighting stick|karambit|air rifle|dagger|smoke cartridges?|rental|rentals|rent(?:ed|ing)?|sexy|nude|naked|erotic|lingerie|stripper|striptease|dildo|vibrator|sexual|sex toy|porn|drug|drugs|marijuana|cannabis|weed|thc|cbd|cocaine|steroid|cigarette|tobacco|smoking|vape|vaping|alcohol|beer drinking|drinking games?|beer bong|bottle opener|shot glass|wine opener|gift cards?|gratuity|tips|blood(?:y|shed)?|gore|gory|severed|dismembered|disfigured|mutilated|graphic violence|choke|choking hazard|scalpel|poison|poisoned|toxic chemical|medication|medical device|prescription|adult only|18\+|sex|adult novelty|naughty|fucking|fuck|pussy|boob(?:s|ies)?|genital|kill(?:er|ing|ed)?|suicide|suicidal|self harm)\b/i;
+const descriptionRestricted=/\b(?:weapon(?:s)?|knife|knives|swords?|daggers?|guns?|rifles?|pistols?|axe|hatchet|machete|scythe|chainsaw|razor|bullet|harpoon|whip|baton|grenade|bomb|explosive|firework|igniter|pyrotechnic|ammunition|airsoft|stun gun|lightsaber|rental|rentals|sexy|nude|naked|erotic|stripper|dildo|vibrator|porn|marijuana|cannabis|weed|thc|cbd|cocaine|tobacco|vaping|drinking games?|gift cards?|bloody|gore|gory|severed|dismembered|mutilated|graphic violence|scalpel|poisoned|prescription|adult only|adult novelty|sexual|sex toy|suicide|self harm)\b/i;
 function literalRecord(p:CjUsProof,row:Row):boolean{
   if(p.source_header_sha256!==CJ_SOURCE_HEADER_SHA256||typeof p.source_record_base64!=='string'||
     p.source_record_base64.length>5500||!/^([A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(p.source_record_base64)||
@@ -38,8 +41,9 @@ function literalRecord(p:CjUsProof,row:Row):boolean{
     const record=splitCsvRecords(raw);
     if(record.length!==1||record[0].malformed||record[0].cells.length!==87)return false;
     const c=record[0].cells;
-    if(c[0]!=='Abracadabra NYC'||c[2]!=='Shopify Feed via ExportFeed'||c[3]!==p.source_last_updated||c[4]!==p.source_product_id||c[5]!==p.source_title||
-      c[7]!==p.tracking_url||c[9]!==p.image_url||c[12]!=='in_stock'||c[14]!==''||c[17]!==''||!c[25]||!c[42]||
+    if(titleRestricted.test([c[5],c[23],c[24]].join(' '))||descriptionRestricted.test(c[6])||/\b(?:18\s*\+|must be (?:over |at least )?18)\b/i.test(c[5]+' '+c[6]))return false;
+    if(c[0]!=='Abracadabra NYC'||strictUrl(c[1])?.hostname!=='abracadabranyc.com'||c[2]!=='Shopify Feed via ExportFeed'||c[3]!==p.source_last_updated||c[4]!==p.source_product_id||c[5]!==p.source_title||
+      c[6].trim().length<25||c[7]!==p.tracking_url||c[9]!==p.image_url||c[12]!=='in_stock'||c[14]!==''||c[17]!==''||!c[25]||!c[42]||
       (row.brand!==undefined&&row.brand!==c[25])||['true','yes','1'].includes(c[30].trim().toLowerCase())||!/^\d+\.\d{2} USD$/.test(c[15])||
       (c[16]&&!/^\d+\.\d{2} USD$/.test(c[16])))return false;
     const price=Number(c[15].split(' ')[0]),sale=c[16]?Number(c[16].split(' ')[0]):null;

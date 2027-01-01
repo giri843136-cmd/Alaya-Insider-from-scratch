@@ -196,6 +196,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
   const availability = String((product as any).availability || '');
   const eligible=usOnlyVisible(product.global_market_scope,detectedCountry(geo));
+  const sourceObserved=product.global_market_scope==='us_only'&&typeof product.price_updated_at==='string'&&Number.isFinite(Date.parse(product.price_updated_at))?new Date(product.price_updated_at).toISOString().slice(0,10):null;
   const soldOut = eligible && availability === 'out_of_stock';
   // A price pair alone is not proof of a current offer. Require the latest
   // successful check from the same source, without exposing ledger fields.
@@ -205,11 +206,11 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       .get(product.id,product.sync_source) as Parameters<typeof retailerEvidence>[0],product)
     : null;
   const inStock = eligible && availability === 'in_stock' && evidence;
-  const styleable=eligible && fashionGroup(product.category_name) && !soldOut && !product.conflict && product.primary_image && validSlug(product.slug) &&
+  const styleable=eligible && product.global_market_scope!=='us_only' && fashionGroup(product.category_name) && !soldOut && !product.conflict && product.primary_image && validSlug(product.slug) &&
     shoppingMarkets(product)>0 &&
     describe(product.name,product.category_name||'',product.subcategory_name||'');
   const fitNote=buyingNoteForQuery(product.name);
-  const canPair = eligible && !soldOut && !product.conflict && !fashionGroup(product.category_name);
+  const canPair = eligible && product.global_market_scope!=='us_only' && !soldOut && !product.conflict && !fashionGroup(product.category_name);
   const checks = canPair ? purchaseChecks(product.name) : null;
   const extras = canPair ? complements(product, getDb(), geo.store==='in'?1:2,detectedCountry(geo)) : null;
   const priceDropped = inStock && evidence?.reduced;
@@ -281,7 +282,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               page keeps its place, the link stays honest, and the reader is
               given somewhere to go rather than a dead tap. No price is
               printed — the no-price policy holds even here. */}
-          {product.global_market_scope==='us_only'&&<p className="mb-3 rounded-md border border-line p-3 text-sm text-ink-muted">United States only. This merchant&apos;s offer is intended for United States shoppers; confirm delivery eligibility directly with the retailer.</p>}
+          {product.global_market_scope==='us_only'&&<p className="mb-3 rounded-md border border-line p-3 text-sm text-ink-muted">United States only. This merchant&apos;s offer is intended for United States shoppers; confirm delivery eligibility directly with the retailer. {sourceObserved&&<>Retailer feed dated <time dateTime={sourceObserved}>{sourceObserved}</time>; current availability is not guaranteed.</>}</p>}
           {soldOut && (
             <div className="mt-6 rounded-xl border border-line-strong bg-paper p-4" role="status">
               <p className="text-sm font-medium text-ink">Out of stock at the retailer</p>

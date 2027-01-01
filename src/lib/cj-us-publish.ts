@@ -6,6 +6,7 @@ import {buildIdentityMaps,insertProduct,resolveTaxonomyPlacement} from './import
 import {validateCjUsMedia} from './cj-us-market-media';
 import {validateCjUsProof} from './cj-us-market-proof';
 import {validateProductPublish} from './product-write-validation';
+import {MARKET_SCOPE_PUBLICATION_BLOCK} from './global-market-scope';
 export const CJ_US_LIMIT=10;
 export const CJ_US_CONFIRM='PUBLISH REVIEWED US-ONLY PRODUCTS';
 export class CjUsPublishConflict extends Error {}
@@ -37,12 +38,14 @@ function execute(db:Database.Database,csv:string,user:string,now:number){
   assert(saved?.status==='draft'&&saved.global_market_scope==='us_only'&&saved.sku===row.sku,'Unexpected staged row.');
   const checked=validateCjUsMedia(db,{...saved,global_market_evidence:row.global_market_evidence},user,now);
   assert(!checked.length,`Row ${row.line}: ${checked.join('; ')}`);
-  const required=validateProductPublish(saved,null);
+  // The dedicated source/byte gates above replace only the generic-route block;
+  // every other commercial, editorial and claim requirement remains mandatory.
+  const required=validateProductPublish(saved,null).filter(error=>error!==MARKET_SCOPE_PUBLICATION_BLOCK);
   assert(!required.length,`Row ${row.line}: ${required.join('; ')}`);
   const observed=mediaProof.proof.provider_modified_at;
   const changed=db.prepare("UPDATE products SET status='published',availability='in_stock',price_updated_at=?,published_at=?,updated_at=? WHERE id=? AND status='draft' AND global_market_scope='us_only' AND deleted_at IS NULL").run(observed,new Date(now).toISOString(),new Date(now).toISOString(),inserted.productId);
   assert(changed.changes===1,'Scoped publication changed unexpectedly.');
-  result.push({product_id:inserted.productId,sku:row.sku,slug:row.slug,name:row.name,market:'US only',merchant:row.global_store_label,category:row.category,subcategory:row.subcategory,brand:row.brand,source_price_usd:row.current_price,image:row.primary_image,source_observed_at:observed});
+  result.push({product_id:inserted.productId,sku:row.sku,slug:row.slug,name:row.name,market:'US only',merchant:row.global_store_label,category:row.category,subcategory:row.subcategory,brand:row.brand,source_price_usd:row.current_price,image:row.primary_image,source_observed_at:observed,source_retrieved_at:mediaProof.proof.source_retrieved_at,program_observed_at:mediaProof.proof.program_observed_at});
  }
  return result;
 }

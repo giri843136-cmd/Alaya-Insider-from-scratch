@@ -26,7 +26,7 @@ test('import parser preserves explicit US-only in draft and refuses a direct pub
  expect(p.global_market_scope).toBe('us_only');expect(p.errors).toEqual([]);
  expect(parseImportCsv(csv.replace(',draft,',',published,')).rows[0].errors.join(' ')).toContain(MARKET_SCOPE_PUBLICATION_BLOCK);
 });
-test('phase-1 SQL check preserves old records and stops accidental publish in bulk',()=>{
+test('conservative draft-only PostgreSQL check shape preserves existing records and stops accidental publish',()=>{
  const db=new Database(':memory:');
  db.exec("CREATE TABLE products(id TEXT PRIMARY KEY,status TEXT);INSERT INTO products VALUES('old','published');");
  db.exec("ALTER TABLE products ADD COLUMN global_market_scope TEXT NOT NULL DEFAULT 'worldwide' CHECK(global_market_scope IN ('worldwide','us_only') AND (global_market_scope <> 'us_only' OR status <> 'published'))");

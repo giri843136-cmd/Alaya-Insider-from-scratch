@@ -40,3 +40,11 @@ test('failed recovery, changed evidence and changed user abort',()=>{
   expect(()=>apply(p)).toThrow();
   expect(preview('hold').count).toBe(29);
 });
+
+test('generic photo-hold undo cannot republish a scoped US-only draft',()=>{
+ const batch=apply(preview('hold')).batch;
+ db.prepare("UPDATE products SET global_market_scope='us_only' WHERE id='row0'").run();
+ const held=preview('undo',batch);expect(held.count).toBe(29);
+ apply(held);
+ expect(db.prepare("SELECT status,global_market_scope FROM products WHERE id='row0'").get()).toEqual({status:'draft',global_market_scope:'us_only'});
+});

@@ -1,7 +1,7 @@
 import {safeOutboundUrl} from './outbound-url';
 /** Explicit merchant fulfilment market; never derive from currency or generic 'us' storefront. */
 export type GlobalMarketScope='worldwide'|'us_only';
-export const MARKET_SCOPE_PUBLICATION_BLOCK='US-only merchant listings must remain drafts until regional discovery and offer delivery are verified.';
+export const MARKET_SCOPE_PUBLICATION_BLOCK='US-only merchant listings cannot be published by the generic editor or importer; use the dedicated verified source review.';
 export function globalMarketScope(value:unknown):GlobalMarketScope|null{
   if(value===undefined||value===null||value==='')return 'worldwide';
   return value==='worldwide'||value==='us_only'?value:null;
