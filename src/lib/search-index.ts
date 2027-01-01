@@ -25,7 +25,7 @@ import type { SuggestCatalog } from './search-suggest';
 import { getCatalogueRevision } from './catalogue-revision';
 import { expandSearchAliases } from './search-aliases';
 import { collapseSynonymousWords } from './search-synonyms';
-import { autocompleteTypeAlternatives, productTypeFilter, productTypeIntent, productTypeModifierTerms } from './product-search-relevance';
+import { authoredShelfFilter, authoredSearchShelf, chinoAdultGender, autocompleteTypeAlternatives, productTypeFilter, productTypeIntent, productTypeModifierTerms } from './product-search-relevance';
 import { foldWords } from './fuzzy-match';
 
 export const SEARCH_INDEX_TTL_MS = 45_000;
@@ -36,6 +36,7 @@ type ProductRow = {
   brand_name: string | null;
   category_name: string | null;
   category_slug: string | null;
+  category_parent_slug:string|null;
 };
 
 type Db = { prepare: (sql: string) => { all: (...params: unknown[]) => unknown[]; get: (...params: unknown[]) => unknown } };
@@ -60,10 +61,11 @@ export function searchIndexAge(now = Date.now()): number | null {
 export function loadSearchCatalog(db: Db, stockedOnly = false): SuggestCatalog {
   const products = db
     .prepare(
-      `SELECT p.name, p.slug, b.name AS brand_name, c.name AS category_name, c.slug AS category_slug
+      `SELECT p.name, p.slug, b.name AS brand_name, c.name AS category_name, c.slug AS category_slug, cp.slug AS category_parent_slug
          FROM products p
          LEFT JOIN brands b ON p.brand_id = b.id
          LEFT JOIN categories c ON COALESCE(p.subcategory_id, p.category_id) = c.id
+         LEFT JOIN categories cp ON cp.id=c.parent_id
         WHERE p.status = 'published' AND p.deleted_at IS NULL
         ORDER BY p.is_featured DESC, p.name ASC
         LIMIT 500`,
@@ -74,6 +76,7 @@ export function loadSearchCatalog(db: Db, stockedOnly = false): SuggestCatalog {
     brand_name: string | null;
     category_name: string | null;
     category_slug: string | null;
+  category_parent_slug:string|null;
   }[];
 
   const categories = db
@@ -147,6 +150,8 @@ export function loadSearchCatalog(db: Db, stockedOnly = false): SuggestCatalog {
       slug: p.slug,
       brand_name: p.brand_name,
       category_name: p.category_name,
+      category_slug:p.category_slug,
+      category_parent_slug:p.category_parent_slug,
       department_slug: rootSlug(p.category_slug),
     })),
     brands,
@@ -224,11 +229,19 @@ export function searchPublishedProducts(
   const deptFilter = scoped ? ' AND (p.category_id IN (SELECT id FROM suggest_dept) OR p.subcategory_id IN (SELECT id FROM suggest_dept))' : '';
   const deptParams = scoped ? [departmentSlug] : [];
 
-  const select = `${deptCte} SELECT p.name, p.slug, b.name AS brand_name, c.name AS category_name, c.slug AS category_slug
+  const select = `${deptCte} SELECT p.name, p.slug, b.name AS brand_name, c.name AS category_name, c.slug AS category_slug, cp.slug AS category_parent_slug
         FROM products p
         LEFT JOIN brands b ON p.brand_id = b.id
         LEFT JOIN categories c ON COALESCE(p.subcategory_id, p.category_id) = c.id
+         LEFT JOIN categories cp ON cp.id=c.parent_id
        WHERE p.status = 'published' AND p.deleted_at IS NULL${deptFilter}`;
+
+  const shelf=authoredShelfFilter(matchQuery);
+  if(shelf){
+    const exact=db.prepare(select+' AND '+shelf.sql+' ORDER BY length(p.name),p.name LIMIT ?').all(...deptParams,...shelf.params,bounded) as ProductRow[];
+    return exact.map(p=>({name:p.name,slug:p.slug,brand_name:p.brand_name,category_name:p.category_name,category_slug:p.category_slug,
+      category_parent_slug:p.category_parent_slug,department_slug:resolveDepartment(p.category_slug)}));
+  }
 
   // ── PREFIX, as a RANGE, so the index is used ─────────────────────────────
   // `lower(name) LIKE 'be%'` cannot use idx_products_name_lower (SQLite's LIKE
@@ -267,9 +280,11 @@ export function searchPublishedProducts(
     const typeColumn = typeIntent?.categoryNames.length ? "{name category subcategory}" : "name";
     // FTS splits "T-Shirt" and "T shirt" into two tokens. The SQL
     // class predicate still rejects ordinary shirts after candidate lookup.
-    const typeTerms = typeIntent?.type[0] === 'tshirt' ? [...typeIntent.type, 't shirt'] : typeIntent?.type;
+    const typeTerms = typeIntent?.type[0] === 'tshirt' ? [...typeIntent.type, 't shirt'] : typeIntent?.type[0]==='polo tshirt'? [...typeIntent.type,...typeIntent.type.filter(t=>t.includes('tshirt')).map(t=>t.replace('tshirt','t shirt'))] : typeIntent?.type;
     const type = typeTerms ? "(" + typeTerms.map((word) => typeColumn + " : " + quoted(word)).join(" OR ") + ")" : "";
-    const modifiers = exactIntent ? exactIntent.modifiers : typeIntent ? [] : tokens;
+    // The SQL guard validates adult gender by exact title/wardrobe identity. FTS is only
+    // a candidate lookup; requiring a title gender token would discard valid tagged chinos.
+    const modifiers = exactIntent ? exactIntent.modifiers.filter(word=>exactIntent.type[0]!=='chino'||!chinoAdultGender(word)) : typeIntent ? [] : tokens;
     const parts = [...(type ? [type] : []), ...modifiers.map(word => {
       const terms = exactIntent ? productTypeModifierTerms(word) : [word];
       return '(' + terms.map(term => "{name brand} : " + quoted(term)).join(' OR ') + ')';
@@ -294,6 +309,8 @@ export function searchPublishedProducts(
     slug: p.slug,
     brand_name: p.brand_name,
     category_name: p.category_name,
+    category_slug:p.category_slug,
+      category_parent_slug:p.category_parent_slug,
     department_slug: resolveDepartment(p.category_slug),
   }));
 }
@@ -351,6 +368,7 @@ export function searchSuggestionCandidates(db: Db, catalog: SuggestCatalog, quer
   const resolve = departmentResolver(catalog.categories);
   const allowWordStart = catalog.products.length < 500;
   const scope = catalog.categories.some(c => c.slug === departmentSlug && c.is_department) ? departmentSlug : '';
+  if(authoredSearchShelf(query))return searchPublishedProducts(db,query,40,resolve,allowWordStart,scope);
   const alternatives = autocompleteTypeAlternatives(query);
   const completed = alternatives.flatMap(term => searchPublishedProducts(db, term, 20, resolve, allowWordStart, scope));
   return completed.length ? completed : searchPublishedProducts(db, query, 40, resolve, allowWordStart, scope);
