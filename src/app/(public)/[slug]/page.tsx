@@ -52,6 +52,10 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
         <h2 className="font-semibold">Shopping tools</h2>
         <p className="mt-2">This notice applies to the shopping features and takes precedence over any statement below that visitors never use cookies or local storage. Saved items, comparison choices, quantities and recently viewed products are kept in your browser. Recent product identifiers are sent to this site to request category-based suggestions.</p>
       </section>}
+      {slug === 'privacy-policy' && <section className="mb-8 max-w-[78ch] rounded-xl border border-line bg-paper p-5 text-sm leading-relaxed text-ink">
+        <h2 className="font-semibold">Insider Letter</h2>
+        <p className="mt-2">If you request the Insider Letter, we use your email address to send a confirmation, a welcome letter and up to one weekly edit after you confirm. When email delivery is enabled, Brevo processes the address and delivery information for these messages. You can unsubscribe using any welcome or weekly email. We do not enroll you in the newsletter without your confirmation.</p>
+      </section>}
       <div className="article-content max-w-[78ch]" dangerouslySetInnerHTML={{ __html: sanitizeEditorialHtml(contentHtml) }} />
       <p className="mt-8 text-xs text-ink-muted/70">Last updated: {new Date(page.updated_at).toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
     </div>

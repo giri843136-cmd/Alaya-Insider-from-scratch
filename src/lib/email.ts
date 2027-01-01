@@ -19,8 +19,11 @@ export async function testSmtpConnection(): Promise<{ connected: boolean; error?
       host: process.env.SMTP_HOST,
       port: parseInt(process.env.SMTP_PORT || '587'),
       secure: process.env.SMTP_SECURE === 'true',
+      requireTLS: process.env.SMTP_SECURE !== 'true',
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
       connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
     });
 
     await transport.verify();
@@ -43,12 +46,16 @@ export async function sendEmail(options: { to: string; subject: string; html: st
       host: process.env.SMTP_HOST,
       port: parseInt(process.env.SMTP_PORT || '587'),
       secure: process.env.SMTP_SECURE === 'true',
+      requireTLS: process.env.SMTP_SECURE !== 'true',
       auth: { user: process.env.SMTP_USER, pass: process.env.SMTP_PASS },
       connectionTimeout: 10000,
+      greetingTimeout: 10000,
+      socketTimeout: 15000,
     });
 
     await transport.sendMail({
       from: `${process.env.SMTP_FROM_NAME || 'Alaya Insider'} <${process.env.SMTP_FROM_EMAIL || process.env.SMTP_USER}>`,
+      ...(process.env.SMTP_REPLY_TO ? { replyTo: process.env.SMTP_REPLY_TO } : {}),
       to: options.to, subject: options.subject, html: options.html, text: options.text,
     });
 
