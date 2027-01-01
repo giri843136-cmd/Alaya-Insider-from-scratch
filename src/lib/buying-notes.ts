@@ -1,6 +1,6 @@
 export const buyingNotes=[
   {
-    slug:'laptop-backpack-fit',term:'backpack',label:'Travel',title:'Will your laptop fit in that backpack?',
+    slug:'laptop-backpack-fit',seoTitle:'Laptop Backpack Size & Fit Calculator | Alaya Insider',term:'backpack',label:'Travel',title:'Will your laptop fit in that backpack?',
     intro:'A screen diagonal tells you very little about the size of a closed computer. Compare the body of your laptop with the inside of the sleeve before you order.',
     method:'Measure the laptop closed, including any hard case you keep on it. Put the long edge along the long side of the sleeve. Compare the narrowest usable part of the opening too. Exterior bag measurements include padding and seams.',
     example:'Imagine a 32 cm laptop and a 33 cm sleeve. That leaves 1 cm across the whole width, or just 5 mm on each side if centred. A zip that stops short could still block the corners. Ask for the opening measurement before you rely on that margin.',
@@ -14,7 +14,7 @@ export const buyingNotes=[
     closing:'Cut a cardboard rectangle to the laptop footprint. If you can try the bag, slide the template into the loaded sleeve without bending it and close the zip. Check for padding beneath both bottom corners.'
   },
   {
-    slug:'linen-shirt-size',term:'linen',label:'Fashion',title:'How to compare linen shirt sizes online',
+    slug:'linen-shirt-size',seoTitle:'Linen Shirt Size Guide & Fit Calculator | Alaya Insider',term:'linen',label:'Fashion',title:'How to compare linen shirt sizes online',
     intro:'Use a shirt you enjoy wearing as the reference. Two shirts labelled medium can sit very differently across your shoulders, especially when one is cut for layering.',
     method:'Button the shirt and smooth it flat without stretching it. Measure straight across just below the armholes. Look for the finished garment width on the listing. If it gives a full garment circumference, divide by two. A body measurement chart is a different reference.',
     example:'A favourite shirt measuring 52 cm across and a listing measuring 55 cm across differ by 3 cm flat. That is about 6 cm more around the chest on a simple straight cut. Pleats, darts and stretch change how that extra fabric sits.',
@@ -28,7 +28,7 @@ export const buyingNotes=[
     closing:'Read the actual fibre percentages and care label. Ask whether the chart describes measurements before or after washing. Avoid adding a guessed shrinkage allowance. Check the return window for the exact colour and size.'
   },
   {
-    slug:'reading-lamp-placement',term:'lamp',label:'Home',title:'Choose a reading lamp that fits your table',
+    slug:'reading-lamp-placement',seoTitle:'Reading Lamp Size & Table Fit Guide | Alaya Insider',term:'lamp',label:'Home',title:'Choose a reading lamp that fits your table',
     intro:'Start with your chair, a book and a paper template. A lamp can fit neatly on a table and still put the bulb directly in your line of sight.',
     method:'Place the book and anything else you keep within reach on the table. Measure the remaining clear width and depth. Mark the base outline on paper, including any protruding switch. Rotate the outline until your hand can reach the switch without passing over a drink.',
     example:'On a 40 cm wide table with 18 cm reserved for a book, 22 cm remain. A 16 cm base leaves 6 cm to divide between the edge and the book. A shade wider than the base may still overlap your shoulder.',
@@ -42,7 +42,7 @@ export const buyingNotes=[
     closing:'Measure from the tabletop to your seated eye level. Compare that height with the lower edge of the shade. Check the specified bulb fitting, bulb inclusion and cable length for the exact model.'
   },
   {
-    slug:'sock-size-and-fit',term:'socks',label:'Fashion',title:'How to choose socks that fit your shoes',
+    slug:'sock-size-and-fit',seoTitle:'Sock Size Guide: Compare Foot Length | Alaya Insider',term:'socks',label:'Fashion',title:'How to choose socks that fit your shoes',
     intro:'Begin with the shoes you actually wear and the length of your longer foot. Sock labels use different size ranges, and a thick pair can change the way a close-fitting shoe feels.',
     method:'Stand with your heel against a wall on a sheet of paper. Mark the end of the longest toe with your full weight on the foot. Measure both feet from heel to toe, using the longer measurement. Compare it with the brand’s stated foot-length range, not a generic US-to-UK size conversion.',
     example:'If your longer foot is 24.5 cm and a seller gives a maximum foot length of 25 cm for an exact variant, that is a difference of 0.5 cm. Confirm the minimum measurement as well. A fabric that stretches is not a reason to ignore the range.',
@@ -56,7 +56,7 @@ export const buyingNotes=[
     closing:'Compare the size chart for the exact pack and colour, not a review of a different variant. If you need a specific fit for a medical condition, follow advice from your clinician. Check the retailer’s exchange policy for opened hosiery.'
   },
   {
-    slug:'bangle-size-guide',term:'bangle',label:'Fashion',title:'How to measure your bangle size before ordering',
+    slug:'bangle-size-guide',seoTitle:'Bangle Size Guide: Compare Inner Diameter | Alaya Insider',term:'bangle',label:'Fashion',title:'How to measure your bangle size before ordering',
     intro:'A rigid bangle must pass over the widest part of the hand as well as sit comfortably at the wrist. Compare inner dimensions, not the visible outer diameter or a size number alone.',
     method:'Use a bangle that slides over your hand comfortably. Measure straight across its widest interior opening. For a round bangle, use the inside diameter in millimetres. For an oval or hinged style, measure both internal axes and check how it opens. If you have no reference bangle, ask the seller for a size chart and check the widest part of your folded hand.',
     example:'A reference bangle with 58 mm inner diameter and a listing with 60 mm inner diameter differ by 2 mm. A thicker or oval piece may still fit differently. Confirm the exact variant’s inner measurement.',
@@ -70,7 +70,7 @@ export const buyingNotes=[
     closing:'Check exact material, plating and inner diameter in the retailer variant selector. Distinguish a single piece from a pair or set. Compare the product photo against the description before ordering.'
   },
   {
-    slug:'trouser-fit-guide',term:'pants',label:'Fashion',title:'Compare trouser waist, rise and inseam before buying',
+    slug:'trouser-fit-guide',seoTitle:'Trouser Size Guide: Waist, Rise & Inseam | Alaya Insider',term:'pants',label:'Fashion',title:'Compare trouser waist, rise and inseam before buying',
     intro:'A waist number alone will not tell you where trousers sit or whether they reach the right point on your shoe. Measure a pair that already fits the way you want.',
     method:'Fasten the reference pair and lay it flat without stretching the waistband. Measure straight across the waistband. For a full finished garment circumference, divide by two before comparing. Measure the front rise from crotch seam to waistband and the inseam from crotch to hem. A body size chart is not a finished garment chart.',
     example:'If a favourite pair measures 38 cm flat across and a listing measures 39 cm, the listed waistband is 1 cm wider flat. That is about 2 cm around before accounting for stretch or construction.',
@@ -84,7 +84,7 @@ export const buyingNotes=[
     closing:'Verify whether the listing contains trousers alone or a coordinated set. Confirm the exact colour and size, fabric, care instructions and returns policy. Use actual chart measurements rather than assuming every brand’s size is the same.'
   },
   {
-    slug:'belt-fit-guide',term:'belt',label:'Fashion',title:'Measure a belt that fits, not just the waist label',
+    slug:'belt-fit-guide',seoTitle:'Belt Size Guide: Measure Buckle to Hole | Alaya Insider',term:'belt',label:'Fashion',title:'Measure a belt that fits, not just the waist label',
     intro:'A belt size may refer to the length to a central hole, the usable hole range, or the full strap. Compare equivalent dimensions before choosing.',
     method:'Lay a belt that fits your usual trousers flat. Measure from the point where the buckle pin meets the strap to the hole you normally use. Compare this with the seller’s specified buckle-to-hole measurement. For a holeless design, compare its effective adjustment range.',
     example:'A reference belt measuring 85 cm to the usual hole and a listing measuring 87 cm to its middle hole differ by 2 cm. The outer holes may still provide a suitable fit. Check the full usable range.',
@@ -120,4 +120,11 @@ export function buyingNoteForQuery(query: string):BuyingNote|undefined {
     :/\b(laptop|laptops)\b/.test(q)&&/\bbackpacks?\b/.test(q)?'backpack'
     :/\b(table|desk|bedside|reading)\b/.test(q)&&/\blamps?\b/.test(q)?'lamp':null;
   return buyingNotes.find(g=>g.term===term);
+}
+
+/** Allow only the public guide identifier in analytics. Never include a
+ * reader's measurements, save data, email address or free-form text. */
+export function buyingGuideCompletionMetrics(slug: unknown): { guide_slug: string } | null {
+  const guide = buyingNotes.find(g => g.slug === slug);
+  return guide ? { guide_slug: guide.slug } : null;
 }
