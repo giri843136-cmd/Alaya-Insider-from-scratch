@@ -461,6 +461,115 @@ export function buildIdentityMaps(db: Database.Database): IdentityMaps {
   return maps;
 }
 
+/**
+ * A small, fully parsed administrative CSV knows every key the shared import
+ * loop can query. Retain only those keys, while streaming the same catalogue
+ * query in the same order so duplicate-first-owner and binned behavior are
+ * identical. The streaming/CLI and large/batch callers keep the full map.
+ */
+export const TARGETED_IDENTITY_MAX_ROWS = 250;
+/**
+ * Separate conservative calibration for the bounded SQLite path. The original
+ * full-map model/table above is unchanged. A 60,671/120,000-row synthetic
+ * catalogue (258/510 MB, real Node 22 SQLite, 8 MiB page cache) measured
+ * 10.95–11.86 MiB peak RSS above baseline for the bounded scan; ten repeated
+ * scans without forced GC reached 21.38 MiB. Budget a 32 MiB scan floor PLUS
+ * 128 bytes per catalogue row, and a larger 24 MiB transaction floor. Retained
+ * maps can have at most seven keys per supplied row (alive/deleted title and
+ * each of two ASIN sides, plus deleted slug). Retain the original 1.25 margin.
+ */
+const TARGETED_SCAN_FLOOR_MIB=32;
+const TARGETED_SCAN_BYTES_PER_PRODUCT=128;
+const TARGETED_TX_FLOOR_MIB=24;
+const TARGETED_IDENTITY_KEYS_PER_ROW=7;
+export function targetedTransactionReserveMiB(rowCount:number,catalogueSize:number):number {
+  const retained=Math.min(catalogueSize,rowCount*TARGETED_IDENTITY_KEYS_PER_ROW);
+  return +(MEM_BUDGET_SAFETY_MARGIN*(TARGETED_TX_FLOOR_MIB
+    +(rowCount*MEM_BUDGET_BYTES_PER_ROW+retained*MEM_BUDGET_BYTES_PER_PRODUCT)/(1024*1024))).toFixed(1);
+}
+export function estimateTargetedImportMiB(rowCount:number,catalogueSize:number):number {
+  if(!Number.isSafeInteger(rowCount)||rowCount<1||rowCount>TARGETED_IDENTITY_MAX_ROWS||
+    !Number.isSafeInteger(catalogueSize)||catalogueSize<0)return Infinity;
+  return +(targetedTransactionReserveMiB(rowCount,catalogueSize)+
+    MEM_BUDGET_SAFETY_MARGIN*(TARGETED_SCAN_FLOOR_MIB+catalogueSize*TARGETED_SCAN_BYTES_PER_PRODUCT/(1024*1024))).toFixed(1);
+}
+/** Largest bounded single-shot submission the new conservative model admits. */
+export function safeTargetedChunkSize(catalogueSize:number,budgetMiB:number,baselineMiB:number):number {
+  for(let rows=TARGETED_IDENTITY_MAX_ROWS;rows>0;rows--)
+    if(+(baselineMiB+estimateTargetedImportMiB(rows,catalogueSize)).toFixed(1)<=budgetMiB)return rows;
+  return 0;
+}
+export class TargetedIdentityMemoryRefusal extends Error {}
+/** Runtime check while the scan is still read-only; reserve the transaction
+ * peak AFTER current RSS, not a fictitious zero/GC-adjusted serving baseline. */
+export function assertTargetedIdentityHeadroom(budgetMiB:number,reserveMiB:number):void {
+  const current=process.memoryUsage().rss/(1024*1024);
+  if(!Number.isFinite(current)||!Number.isFinite(reserveMiB)||current+reserveMiB>budgetMiB)
+    throw new TargetedIdentityMemoryRefusal(`Import stopped before writes: measured RSS ${current.toFixed(1)} MiB plus reserved transaction headroom ${reserveMiB.toFixed(1)} MiB exceeds the ${budgetMiB} MiB approved budget. Retry after memory is available; do not increase the limit. Nothing was written.`);
+}
+
+const IDENTITY_SQL = 'SELECT id, name, slug, status, deleted_at, india_affiliate_url, us_affiliate_url, affiliate_url, global_affiliate_url FROM products';
+
+type IdentityTargetRow=Pick<ImportRow,'name'|'slug'|'india_asin'|'us_asin'>;
+type IdentityBuildOptions={ rows:readonly IdentityTargetRow[]; checkMemory?:()=>void };
+export function supportsTargetedIdentity(db:Database.Database):boolean {
+  // The Postgres shim's iterator may materialize a full result. Only use the
+  // measured, genuinely streaming better-sqlite3 path for this budget model.
+  return process.env.DB_BACKEND?.toLowerCase()!=='postgres' &&
+    typeof prepareCached(db,IDENTITY_SQL).iterate==='function';
+}
+
+export function buildTargetedIdentityMaps(db: Database.Database, options:IdentityBuildOptions): IdentityMaps {
+  const stmt = prepareCached(db,IDENTITY_SQL) as { iterate?: () => IterableIterator<any>; all: () => any[] };
+  if(!options.rows.length||options.rows.length>TARGETED_IDENTITY_MAX_ROWS||!supportsTargetedIdentity(db))
+    throw new Error('Targeted identity requires a bounded SQLite streaming submission.');
+  const targets={
+    india:new Set(options.rows.map(row=>row.india_asin).filter(Boolean)),
+    us:new Set(options.rows.map(row=>row.us_asin).filter(Boolean)),
+    titles:new Set(options.rows.map(row=>normalizeTitleKey(row.name)).filter(Boolean)),
+    slugs:new Set(options.rows.map(row=>row.slug||slugifyName(row.name)).filter(Boolean)),
+  };
+  const maps: IdentityMaps = {
+    aliveByIndiaAsin: new Map(), aliveByUsAsin: new Map(), aliveByTitle: new Map(),
+    deletedByIndiaAsin: new Map(), deletedByUsAsin: new Map(), deletedByTitle: new Map(),
+    deletedBySlug: new Map(),
+  };
+  let scanned=0;
+  // Do not acquire a busy cached statement until the first headroom check
+  // succeeds. Explicitly close a started iterator even when a later check throws.
+  options.checkMemory?.();
+  const rows=stmt.iterate!();
+  try {
+  for (const r of rows) {
+    const dead = r.deleted_at != null;
+    // Do not allocate even a descriptor for an unrelated row. Relevant aliases
+    // intentionally share a single descriptor, just like the original full map.
+    let slim:{id:string;slug:string;name:string;status:string}|undefined;
+    const descriptor=()=>slim??={id:r.id,slug:r.slug,name:r.name,status:r.status};
+    if (dead && r.slug && targets.slugs.has(r.slug) && !maps.deletedBySlug!.has(r.slug))
+      maps.deletedBySlug!.set(r.slug,descriptor());
+    const inMap = dead ? maps.deletedByIndiaAsin : maps.aliveByIndiaAsin;
+    const usMap = dead ? maps.deletedByUsAsin : maps.aliveByUsAsin;
+    const titleMap = dead ? maps.deletedByTitle : maps.aliveByTitle;
+    if(targets.india.size){
+      for (const u of [r.india_affiliate_url, r.affiliate_url, r.global_affiliate_url]) {
+        const a = asinOfUrl(u);
+        if (a && targets.india.has(a) && !inMap.has(a)) inMap.set(a,descriptor());
+      }
+    }
+    if(targets.us.size){
+      const us = asinOfUrl(r.us_affiliate_url);
+      if (us && targets.us.has(us) && !usMap.has(us)) usMap.set(us,descriptor());
+    }
+    const tk = normalizeTitleKey(r.name);
+    if (tk && targets.titles.has(tk) && !titleMap.has(tk)) titleMap.set(tk,descriptor());
+    if(++scanned%256===0)options.checkMemory?.();
+  }
+  } finally { rows.return?.(); }
+  options.checkMemory?.();
+  return maps;
+}
+
 /** A row's stable identity: its ASIN, from either column. */
 function rowAsin(row: ImportRow): string {
   return String(row.india_asin || row.us_asin || '').toUpperCase();

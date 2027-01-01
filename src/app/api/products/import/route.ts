@@ -3,7 +3,7 @@ import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
 import { getAuthUser } from '@/lib/auth';
 import { parseImportCsv, columnReport, applyColumnMapping, splitCsvLine } from '@/lib/product-import';
-import { buildIdentityMaps, applyRowLoop, summarizePreview, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome } from '@/lib/import-apply';
+import { buildIdentityMaps, buildTargetedIdentityMaps, supportsTargetedIdentity, estimateTargetedImportMiB, safeTargetedChunkSize, targetedTransactionReserveMiB, assertTargetedIdentityHeadroom, TargetedIdentityMemoryRefusal, applyRowLoop, summarizePreview, estimateImportMiB, safeChunkSize, findCategoryId, type RowOutcome, type IdentityMaps } from '@/lib/import-apply';
 import { resolveImportBudget } from '@/lib/import-budget';
 import { summarizeImportBlockers } from '@/lib/import-blockers';
 import { intakeImages, findDriveImageUrls, driveImageId, type ImageIntakeReport } from '@/lib/image-intake';
@@ -382,7 +382,12 @@ export async function POST(req: NextRequest) {
     // limit is unknown, and an unknown limit refuses every import.
     const db = getDb();
     const catalogueSize = (db.prepare('SELECT COUNT(*) AS n FROM products').get() as any).n as number;
-    const projectedMiB = estimateImportMiB(parsed.rows.length, catalogueSize);
+    const fullProjection = estimateImportMiB(parsed.rows.length, catalogueSize);
+    // Only the bounded, single-shot SQLite CSV path changes. Unknown/large,
+    // explicit batch and streaming/PG imports retain the original full map/model.
+    const targetedProjection = !isBatch ? estimateTargetedImportMiB(parsed.rows.length, catalogueSize) : Infinity;
+    const targeted = targetedProjection < fullProjection && supportsTargetedIdentity(db);
+    const projectedMiB = targeted ? targetedProjection : fullProjection;
     // Env var first, then the figure the operator recorded in Admin → Import
     // (src/lib/import-budget.ts). Both are read values — the rule this gate
     // enforces is "a limit nobody has read is not a limit", not "only env
@@ -403,7 +408,7 @@ export async function POST(req: NextRequest) {
       );
     }
     const baselineMiB = +(process.memoryUsage().rss / (1024 * 1024)).toFixed(1);
-    const safeChunk = safeChunkSize(catalogueSize, budgetMiB, baselineMiB);
+    const safeChunk = targeted ? safeTargetedChunkSize(catalogueSize, budgetMiB, baselineMiB) : safeChunkSize(catalogueSize, budgetMiB, baselineMiB);
     const projectedTotalMiB = +(baselineMiB + projectedMiB).toFixed(1);
     if (projectedTotalMiB > budgetMiB) {
       return NextResponse.json(
@@ -411,15 +416,24 @@ export async function POST(req: NextRequest) {
           error:
             `Import refused by the pre-flight memory budget: ${parsed.rows.length} rows against a ${catalogueSize}-product catalogue ` +
             `projects ~${projectedMiB} MiB on top of the measured ${baselineMiB} MiB serving baseline = ~${projectedTotalMiB} MiB total, over the ${budgetMiB} MiB host limit (IMPORT_MEM_BUDGET_MIB, an hPanel environment variable). ` +
-            `The safe chunk size for this catalogue is ~${safeChunk} rows per submission${safeChunk === 0 ? ' — no chunk fits: the serving baseline plus the identity maps of this catalogue alone exceed the budget. Raise IMPORT_MEM_BUDGET_MIB (it must sit BELOW the actual host memory limit — the container has overhead beyond this process) or import from a host with a higher ceiling.' : ' — split the file into chunks of that size.'} ` +
-            `Keep IMPORT_MEM_BUDGET_MIB below the host's actual memory limit: the container has overhead beyond this process. Next action: ${safeChunk === 0 ? 'raise the budget or move the import' : `split the file into ~${safeChunk}-row chunks and import them in order`}. Nothing was written.`,
+            `The safe chunk size for this catalogue is ~${safeChunk} rows per submission${safeChunk === 0 ? (targeted ? ' — no bounded chunk fits the current measured serving baseline and transaction reserve; retry after memory is available or import on a verified host with sufficient headroom.' : ' — no chunk fits: the serving baseline plus the identity maps of this catalogue alone exceed the budget. Raise IMPORT_MEM_BUDGET_MIB (it must sit BELOW the actual host memory limit — the container has overhead beyond this process) or import from a host with a higher ceiling.') : ' — split the file into chunks of that size.'} ` +
+            `Keep IMPORT_MEM_BUDGET_MIB below the host's actual memory limit: the container has overhead beyond this process. Next action: ${safeChunk === 0 ? (targeted ? 'retry when measured headroom is available or move the import' : 'raise the budget or move the import') : `split the file into ~${safeChunk}-row chunks and import them in order`}. Nothing was written.`,
           safeChunk,
         },
         { status: 413 },
       );
     }
 
-    const identity = buildIdentityMaps(db);
+    let identity:IdentityMaps;
+    try {
+      if(targeted){
+        const reserve=targetedTransactionReserveMiB(parsed.rows.length,catalogueSize);
+        identity=buildTargetedIdentityMaps(db,{rows:parsed.rows,checkMemory:()=>assertTargetedIdentityHeadroom(budgetMiB,reserve)});
+      }else identity=buildIdentityMaps(db);
+    }catch(error){
+      if(error instanceof TargetedIdentityMemoryRefusal)return NextResponse.json({error:error.message,safeChunk:0},{status:413});
+      throw error;
+    }
 
     // ── PREVIEW MODE (UNIT B): identical core, ZERO durable writes. ──
     if (preview) {
