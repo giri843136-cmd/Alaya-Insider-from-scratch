@@ -11,8 +11,8 @@ Supabase Storage bucket.
 |---|---|
 | Project | `Alayainsider` (`lkxsekhetjlmwqkkuiyt`), ap-south-1 (Mumbai) |
 | Bucket | `alaya-backups` — **private**, created for this purpose |
-| Layout | `db/<YYYY-MM-DD>T<HHMMSS>-<random>/catalogue.db.gz.part-NN`, `…/catalogue-seed.json`, `…/manifest.json` (legacy `db/<YYYY-MM-DD>/…` folders remain readable) |
-| Retention | 14 days, pruned by the app |
+| Layout | `db/<YYYY-MM-DD>T<HHMMSS>-<random>/catalogue.db.gz.part-NN`, `…/catalogue-seed.json.gz` (`.gz.part-NN` when split; plain `.json` before 2 January 2027), `…/manifest.json` (legacy `db/<YYYY-MM-DD>/…` folders remain readable) |
+| Retention | 14 days in code, but pruning is **held** for this project (`isApprovedCleanupTarget`), so storage only grows until the owner approves a retention plan |
 | Schedule | restore-verification starts immediately after database initialization; a backup upload runs on boot if verification is missing/failed or the last good upload is > 24 h old, then daily |
 
 ## Turning it on
@@ -98,7 +98,7 @@ rm -f ../alaya-data/alaya.db-wal ../alaya-data/alaya.db-shm
 # restart the app
 ```
 
-The optional `catalogue-seed.json` next to it is the fallback copy a boot uses when the database
+The optional `catalogue-seed.json.gz` next to it (join any parts in order, then gunzip) is the fallback copy a boot uses when the database
 is missing — restoring both means a rebuilt host starts from the same catalogue.
 
 ## What it does not do

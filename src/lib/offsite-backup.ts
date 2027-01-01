@@ -363,27 +363,40 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
     // rather than assuming one object.
     try {
       const seedPath = persistentSeedPath();
-      const seed = seedPath && fs.existsSync(seedPath) ? fs.readFileSync(seedPath) : Buffer.from(JSON.stringify(buildCatalogueSnapshot(getDb())));
-      const seedTotalParts = Math.max(1, Math.ceil(seed.length / PART_BYTES));
+      // 2027-01-02: this JSON was stored uncompressed and was 316 MB of every
+      // 413 MB backup, which is what exhausted the free storage allowance.
+      // Gzip it from disk, like the database, so it is never one large Buffer.
+      let seedSource = seedPath && fs.existsSync(seedPath) ? seedPath : '';
+      if (!seedSource) {
+        seedSource = path.join(dir, 'catalogue-seed.json');
+        fs.writeFileSync(seedSource, JSON.stringify(buildCatalogueSnapshot(getDb())));
+      }
+      const seedGz = path.join(dir, 'catalogue-seed.json.gz');
+      const seedGzBytes = await gzipFile(seedSource, seedGz);
+      const seedTotalParts = Math.max(1, Math.ceil(seedGzBytes / PART_BYTES));
       const seedParts: Array<{ name: string; bytes: number; sha256: string }> = [];
-      for (let i = 0; i < seedTotalParts; i += 1) {
-        const start = i * PART_BYTES;
-        const length = Math.min(PART_BYTES, seed.length - start);
-        const chunk = seed.subarray(start, start + length);
-        // One part keeps the historical single-object name so an older restore
-        // path still finds it; more than one gets the numbered series.
-        const name = seedTotalParts === 1
-          ? `${prefix}/catalogue-seed.json`
-          : `${prefix}/catalogue-seed.json.part-${String(i + 1).padStart(2, '0')}`;
-        const seedResponse = await put(
-          `${config.url}/storage/v1/object/${config.bucket}/${name}`,
-          { ...supabaseAuthHeaders(config.key), 'Content-Type': 'application/json', 'x-upsert': 'true' },
-          chunk as unknown as BodyInit,
-        );
-        if (!seedResponse.ok) {
-          throw new Error(`upload of snapshot part ${i + 1}/${seedTotalParts} failed: ${seedResponse.status} ${await safeText(seedResponse)}`);
+      const seedFd = fs.openSync(seedGz, 'r');
+      try {
+        for (let i = 0; i < seedTotalParts; i += 1) {
+          const start = i * PART_BYTES;
+          const length = Math.min(PART_BYTES, seedGzBytes - start);
+          const chunk = Buffer.alloc(length);
+          fs.readSync(seedFd, chunk, 0, length, start);
+          const name = seedTotalParts === 1
+            ? `${prefix}/catalogue-seed.json.gz`
+            : `${prefix}/catalogue-seed.json.gz.part-${String(i + 1).padStart(2, '0')}`;
+          const seedResponse = await put(
+            `${config.url}/storage/v1/object/${config.bucket}/${name}`,
+            { ...supabaseAuthHeaders(config.key), 'Content-Type': 'application/gzip', 'x-upsert': 'true' },
+            chunk as unknown as BodyInit,
+          );
+          if (!seedResponse.ok) {
+            throw new Error(`upload of snapshot part ${i + 1}/${seedTotalParts} failed: ${seedResponse.status} ${await safeText(seedResponse)}`);
+          }
+          seedParts.push({ name, bytes: length, sha256: crypto.createHash('sha256').update(chunk).digest('hex') });
         }
-        seedParts.push({ name, bytes: length, sha256: crypto.createHash('sha256').update(chunk).digest('hex') });
+      } finally {
+        fs.closeSync(seedFd);
       }
       // The manifest must say where the snapshot went. Recorded only now that it
       // is known to have arrived.
@@ -413,8 +426,9 @@ export async function runOffsiteBackupNow(): Promise<OffsiteBackupResult> {
       database_bytes: rawBytes,
       gzip_bytes: gzBytes,
       parts,
-      // Where the catalogue snapshot landed. Absent in older manifests, which a
-      // restore reads as "single catalogue-seed.json" — the historical shape.
+      // Where the catalogue snapshot landed. Names ending .json or .json.part-NN
+      // are plain JSON (older backups). Names with .json.gz must be gunzipped.
+      // Absent in the oldest manifests: a single catalogue-seed.json.
       seed_parts: (snapshotMeta as { seedParts?: Array<{ name: string; bytes: number; sha256: string }> }).seedParts,
       restore:
         'Download every part, concatenate in order, gunzip, then place the file at <deploy>/../alaya-data/alaya.db and restart. ' +

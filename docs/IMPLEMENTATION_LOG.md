@@ -297,3 +297,7 @@ PhotoHoldControls and the photo-restore route use photo-recycle.ts to preview ve
 ### 2027-01-02 | Pre-deploy copy retention on 0a1aab2
 
 Read-only Hostinger listing: 67 uncompressed database copies, 37.6 GB, written by builds on 31 December and 1 January. The plan allows 50 GB. `scripts/predeploy-backup.mjs` now reports the total on every build and, only when the owner sets `ALAYA_PREDEPLOY_KEEP` to 3 or more, keeps that many newest copies after verifying the new one. Nothing was deleted on the host. First cleanup needs owner approval.
+
+### 2027-01-02 | Off-site snapshot compression on 0a1aab2
+
+Inventory of the private bucket (read-only): 36 backups, 4,637 MB, newest 2026-12-26T07:29Z. The newest holds about 112 MiB of compressed database and 302 MiB of uncompressed snapshot JSON. New uploads gzip the snapshot from disk instead of buffering and storing plain JSON. Database parts, verifier and existing backups are unchanged. This does not restore service by itself: the project is still over its storage and egress allowance, and old backups need an owner decision.
