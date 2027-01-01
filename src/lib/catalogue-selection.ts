@@ -37,3 +37,13 @@ export function departmentSelection(departments: Department[], reserved: Set<str
   }
   return picks;
 }
+
+/** The featured pick prefers editors' picks, then the most-clicked live
+ * item. When that already exists in the clicked rail, reuse its exact first
+ * record (same ordering); query all live products only for the zero-click
+ * fallback. No cache or change to which item may be displayed. */
+export function homepageFallbackCandidates<T>(editors: readonly T[], clicked: readonly T[], load: () => T[]): T[] {
+  if (editors.length) return [];
+  if (clicked.length) return clicked.slice(0, 1);
+  return load();
+}
