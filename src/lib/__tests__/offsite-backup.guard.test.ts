@@ -136,7 +136,11 @@ describe('off-site backup', () => {
     const putUrls = calls.filter((c) => c.method === 'PUT').map((c) => c.url);
     expect(putUrls.every((u) => u.includes('/storage/v1/object/alaya-backups/db/'))).toBe(true);
     expect(putUrls.some((u) => u.endsWith('manifest.json'))).toBe(true);
-    expect(putUrls.some((u) => u.includes('catalogue-seed.json'))).toBe(true);
+    const seedCalls = calls.filter((c) => c.method === 'PUT' && c.url.includes('catalogue-seed.json.gz'));
+    expect(seedCalls.length).toBeGreaterThan(0);
+    const seedBytes = Buffer.concat(seedCalls.map((c) => Buffer.from(c.body)));
+    const seed = JSON.parse(require('zlib').gunzipSync(seedBytes).toString('utf8'));
+    expect(JSON.stringify(seed)).toContain('backed-up');
 
     // The manifest is the restore contract: every part, its size, its checksum.
     const manifestCall = calls.find((c) => c.method === 'PUT' && c.url.endsWith('manifest.json'))!;
@@ -150,6 +154,9 @@ describe('off-site backup', () => {
       expect(part.sha256).toMatch(/^[0-9a-f]{64}$/);
     }
     expect(manifest.restore).toMatch(/alaya-data/);
+    expect(manifest.seed_parts.map((p: any) => p.sha256)).toEqual(
+      seedCalls.map((c) => require('crypto').createHash('sha256').update(Buffer.from(c.body)).digest('hex')));
+    expect(manifest.seed_parts.reduce((n: number, p: any) => n + p.bytes, 0)).toBe(seedBytes.length);
   });
 
   it('describes the archived copy, so writes during the upload cannot make the manifest wrong', async () => {

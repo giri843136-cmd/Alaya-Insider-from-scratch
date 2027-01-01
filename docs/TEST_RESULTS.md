@@ -4,6 +4,10 @@
 
 Base 0a1aab2. Retention cases cover unset and invalid settings, newest-first selection, unrelated files and an unverified new copy. Run on disposable directories only.
 
+## 2027-01-02 · Off-site snapshot compression
+
+Base 0a1aab2. 14 backup and snapshot suites passed, 160 tests, including gunzip and checksum of the uploaded snapshot. TypeScript and changed-file lint clean. No live upload was run.
+
 
 ## 2026-12-26 · Catalogue photo matching
 

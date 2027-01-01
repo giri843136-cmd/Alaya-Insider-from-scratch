@@ -30,7 +30,7 @@ const src = () => fs.readFileSync(SRC, 'utf8');
 describe('the off-site snapshot is uploaded in parts, not as one object', () => {
   it('splits the snapshot by PART_BYTES', () => {
     const seedBlock = src().slice(src().indexOf('const seedPath = persistentSeedPath'));
-    expect(seedBlock).toMatch(/seed\.length \/ PART_BYTES|Math\.ceil\(seed\.length/);
+    expect(seedBlock).toMatch(/Math\.ceil\(seedGzBytes \/ PART_BYTES\)/);
   });
 
   it('uploads each part separately and checks every response', () => {
@@ -50,9 +50,12 @@ describe('the off-site snapshot is uploaded in parts, not as one object', () => 
     expect(seedBlock).toMatch(/chunk as unknown as BodyInit/);
   });
 
-  it('a single-part snapshot keeps the historical object name', () => {
-    // An older restore path looks for catalogue-seed.json; the fix must not
-    // orphan it just because it gained the ability to split.
-    expect(src()).toMatch(/catalogue-seed\.json`/);
+  it('compresses the snapshot from disk and labels it as gzip', () => {
+    // No restore path reads the off-host snapshot automatically; the .gz name
+    // tells a person following docs/OFFSITE-BACKUP.md to gunzip it.
+    const seedBlock = src().slice(src().indexOf('const seedPath = persistentSeedPath'));
+    expect(seedBlock).toMatch(/gzipFile\(seedSource, seedGz\)/);
+    expect(seedBlock).toMatch(/catalogue-seed\.json\.gz`/);
+    expect(seedBlock).not.toMatch(/readFileSync\(seedPath\)/);
   });
 });
