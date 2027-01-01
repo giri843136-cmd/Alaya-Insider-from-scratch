@@ -315,8 +315,8 @@ const CHINO_WARDROBES={
   men:{leaf:'denim-trousers-shorts',parent:'men-s-wardrobe',name:'Denim, Trousers & Shorts'},
   women:{leaf:'denim-trousers-skirts',parent:'women-s-wardrobe',name:'Denim, Trousers & Skirts'},
 } as const;
-const CHINO_GENDERS={men:['men','mens','male'],women:['women','womens','female']} as const;
-const YOUTH=['boy','boys','girl','girls','kid','kids','child','children','junior','juniors'];
+const CHINO_GENDERS={men:['men','mens','male','man','mans'],women:['women','womens','female','woman','womans']} as const;
+const YOUTH=['boy','boys','girl','girls','kid','kids','child','children','junior','juniors','baby','babies','toddler','toddlers','teen','teens','youth','infant','infants'];
 const COLOURS=new Set(['black','white','red','blue','green','pink','grey','gray','brown','beige','navy','purple','yellow','orange','maroon','cream','ivory','burgundy']);
 export function chinoAdultGender(word:string):'men'|'women'|null{
   return (CHINO_GENDERS.men as readonly string[]).includes(word)?'men':(CHINO_GENDERS.women as readonly string[]).includes(word)?'women':null;
@@ -373,7 +373,7 @@ export function productTypeFilter(query: string, fuzzy = false, original = query
     params: [...titleType.params, ...intent.categoryNames],
   } : titleType;
   const negative = intent.excluded.length ? tokenFilter(normalizedTitle, intent.excluded, apparel ? normalizedTitle : NAME) : null;
-  const qualified = intent.modifiers.filter((word) => !fuzzy || isFixedQualifier(word)).map(word=>{
+  const qualified = intent.modifiers.filter((word) => !fuzzy || isFixedQualifier(word) || (intent.type[0]==='chino'&&Boolean(chinoAdultGender(word)))).map(word=>{
     if(intent.type[0]==='chino'){
       const gender=chinoAdultGender(word);
       if(gender)return chinoGenderFilter(gender);
@@ -428,7 +428,7 @@ export function productTypeMatchesName(
   const qualifierWords = [...foldWords(fullName), ...foldWords(fullBrand)];
   const qualifiers = new Set(qualifierWords);
   const qualifierPhrase = ' ' + qualifierWords.join(' ') + ' ';
-  return intent.modifiers.filter((word) => !fuzzy || isFixedQualifier(word)).every((word) => {
+  return intent.modifiers.filter((word) => !fuzzy || isFixedQualifier(word) || (intent.type[0]==='chino'&&Boolean(chinoAdultGender(word)))).every((word) => {
     const variants = productTypeModifierTerms(word);
     if(intent.type[0]==='chino'){
       const gender=chinoAdultGender(word);

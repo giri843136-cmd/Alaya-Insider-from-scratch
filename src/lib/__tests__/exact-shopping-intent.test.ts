@@ -38,6 +38,8 @@ beforeEach(()=>{
  add.run('17','Acme Male Navy Chinos','misfiled-men','acme','womens','womens-bottom','published',null);
  add.run('18','Acme Men Beige Chino Shorts','chino-shorts','acme','mens','mens-bottom','published',null);
  add.run('19',"Men's Chinos",'exact-name-conflict','acme','womens','womens-bottom','published',null);
+ add.run('20','Acme Woman Navy Chinos','singular-opposite','acme','mens','mens-bottom','published',null);
+ add.run('21','Acme Toddler Navy Chinos','toddler-chinos','acme','mens','mens-bottom','published',null);
  db.exec("INSERT INTO product_search(rowid,id,name,brand,category,subcategory,tags) SELECT p.rowid,p.id,p.name,b.name,'','','' FROM products p JOIN brands b ON b.id=p.brand_id");
 });
 afterEach(()=>db.close());
@@ -95,7 +97,7 @@ test('reviewed shelf identity agrees with authored taxonomy, not an inferred key
 
 test('chinos use exact title type, adult wardrobe gender evidence and literal non-brand color',()=>{
  const expected=['brand-navy-not-color','rb-chinos','thomas-chinos'];
- for(const q of ['men chinos',"men's chinos",'men chino trousers']){
+ for(const q of ['men chinos',"men's chinos",'men chino trousers','man chinos']){
   expect(sqlHits(productTypeFilter(q))).toEqual(expected);
   expect(sqlHits(productTypeFilter(q,true))).toEqual(expected);
  }
