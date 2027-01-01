@@ -34,20 +34,22 @@ const { GET } = require('../../app/api/search/route') as {
 
 beforeAll(() => {
   db.exec(`
-    CREATE TABLE brands (id INTEGER PRIMARY KEY, name TEXT);
+    CREATE TABLE brands (id INTEGER PRIMARY KEY, name TEXT, slug TEXT);
     CREATE TABLE products (
       id INTEGER PRIMARY KEY, name TEXT, slug TEXT, primary_image TEXT, gallery_images TEXT, image_alt TEXT,
       short_description TEXT, seo_title TEXT, seo_description TEXT, cta_text TEXT,
       published_at TEXT, is_featured INTEGER, is_trending INTEGER, is_editors_pick INTEGER,
       global_affiliate_url TEXT, india_affiliate_url TEXT, us_affiliate_url TEXT,
-      affiliate_url TEXT, brand_id INTEGER, tags TEXT, status TEXT, deleted_at TEXT, availability TEXT,global_market_scope TEXT DEFAULT 'worldwide'
+      affiliate_url TEXT, brand_id INTEGER, category_id INTEGER, subcategory_id INTEGER, tags TEXT, status TEXT, deleted_at TEXT, availability TEXT,global_market_scope TEXT DEFAULT 'worldwide'
     );
     CREATE TABLE articles (
       id INTEGER PRIMARY KEY, title TEXT, slug TEXT, excerpt TEXT, featured_image TEXT,
       updated_at TEXT, test_method TEXT, test_period TEXT, reviewer_name TEXT,
-      reviewer_date TEXT, verdict TEXT, content TEXT, status TEXT, deleted_at TEXT
+      reviewer_date TEXT, verdict TEXT, content TEXT, status TEXT, deleted_at TEXT,published_at TEXT
     );
     CREATE TABLE categories (id INTEGER PRIMARY KEY, name TEXT, slug TEXT, parent_id INTEGER);
+    CREATE TABLE collections (name TEXT,slug TEXT,is_active INTEGER,sort_order INTEGER);
+    CREATE TABLE comparisons (title TEXT,slug TEXT,status TEXT);
   `);
   db.prepare('INSERT INTO brands (id, name) VALUES (1, ?)').run('Tayhaa');
   const insert = db.prepare(
@@ -98,4 +100,24 @@ test('real search route uses detected US vs India and other countries, not the U
   const result=await search('US');
   expect(result.products.find((p:{slug:string})=>p.slug==='vase-1')?.global_market_scope).toBe('us_only');
  }finally{db.prepare("UPDATE products SET global_market_scope='worldwide' WHERE slug='vase-1'").run();}
+});
+
+test('real search route keeps polo type separate from brand and exact authored category membership',async()=>{
+ db.exec(`INSERT INTO brands(id,name,slug) VALUES(2,'U.S. Polo Assn.','us-polo-assn'),(3,'Acme','acme');
+ INSERT INTO categories VALUES(101,'Collectibles, Art & Handmade','collectibles-art-handmade',NULL),
+ (102,'Handmade & Artisan Objects','handmade-artisan-objects',101),(103,'Handcrafted Home Accents','handcrafted-home-accents',102),(104,'Other','other',101);
+ INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status) VALUES
+ (101,'U.S. Polo Assn. Denim Co Men''s Graphic Brand Printed Slim T-Shirt','round-neck-brand',2,104,NULL,'published'),
+ (102,'Acme Men Polo T-Shirt','actual-polo',3,104,NULL,'published'),
+ (103,'Hand carved candle holder','actual-authored-leaf',3,102,103,'published'),
+ (104,'Handcrafted Home Accents unrelated title','wrong-authored-leaf',3,104,NULL,'published')`);
+ const polo=await(await call('q=men+polo+t-shirt')).json();
+ expect(polo.products.map((p:{slug:string})=>p.slug)).toEqual(['actual-polo']);
+ const brand=await(await call('q=U.S.+Polo+Assn.')).json();
+ expect(brand.products.some((p:{slug:string})=>p.slug==='round-neck-brand')).toBe(true);
+ const category=await(await call('q=handcrafted+home+accents')).json();
+ expect(category.products.map((p:{slug:string})=>p.slug)).toEqual(['actual-authored-leaf']);
+ expect(category.fuzzy).toBe(false);
+ const outside=await(await call('q=handcrafted+home+accents&dept=other')).json();
+ expect(outside.products).toEqual([]);expect(outside.categories).toEqual([]);
 });

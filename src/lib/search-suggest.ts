@@ -178,7 +178,7 @@ export function buildSuggestions(
     return false;
   };
   const departmentProducts = knowsDept ? catalog.products.filter(p => p.department_slug === dept) : catalog.products;
-  const scopedProducts=exactShelf?departmentProducts.filter(p=>p.category_slug===exactShelf.slug&&p.category_name===exactShelf.name):departmentProducts;
+  const scopedProducts=exactShelf?departmentProducts.filter(p=>p.category_slug===exactShelf.slug&&p.category_name===exactShelf.name&&p.department_slug===exactShelf.departmentSlug):departmentProducts;
   const matches = (q: string, p: SuggestProduct, fuzzy = false) => productTypeMatchesName(q, p.name, p.brand_name, fuzzy, q, p.category_name);
   // An unfinished class is a different situation from a submitted query.
   // Verify every proposed class alternative against a published product in
@@ -192,7 +192,7 @@ export function buildSuggestions(
     ? catalog.brands.filter(b => (!knowsDept && fold(b.name) === needle) || products.some(p => fold(p.brand_name || '') === fold(b.name)))
     : catalog.brands;
   const baseScopedCategories = knowsDept ? catalog.categories.filter(c => inScope(c.slug)) : catalog.categories;
-  const scopedCategories = exactShelf?baseScopedCategories.filter(c=>c.slug===exactShelf.slug&&c.name===exactShelf.name&&c.parent_slug===exactShelf.parentSlug):fuzzyTypeIntent?.excluded.length
+  const scopedCategories = exactShelf?baseScopedCategories.filter(c=>c.slug===exactShelf.slug&&c.name===exactShelf.name&&c.parent_slug===exactShelf.parentSlug&&bySlug.get(exactShelf.parentSlug)?.parent_slug===exactShelf.departmentSlug):fuzzyTypeIntent?.excluded.length
     ? baseScopedCategories.filter(category => {
         // Broad category labels may name a compatibility use rather than the
         // requested class (Phone Protection & Charging is not a phone).

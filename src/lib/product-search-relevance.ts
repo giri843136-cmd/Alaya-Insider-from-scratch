@@ -100,11 +100,11 @@ export interface ProductTextFilter { sql: string; params: string[] }
 /** Only reviewed exact authored shelf phrases. No broad textual or approximate category fallback. */
 export function authoredSearchShelf(query:string){
   return foldQueryWords(query).join(' ')==='handcrafted home accents'
-    ? {name:'Handcrafted Home Accents',slug:'handcrafted-home-accents',parentSlug:'handmade-artisan-objects'} : null;
+    ? {name:'Handcrafted Home Accents',slug:'handcrafted-home-accents',parentSlug:'handmade-artisan-objects',departmentSlug:'collectibles-art-handmade'} : null;
 }
 export function authoredShelfFilter(query:string):ProductTextFilter|null{
   const shelf=authoredSearchShelf(query);
-  return shelf?{sql:"EXISTS (SELECT 1 FROM categories authored_leaf JOIN categories authored_parent ON authored_leaf.parent_id=authored_parent.id WHERE authored_leaf.id IN (p.category_id,p.subcategory_id) AND authored_leaf.slug=? AND authored_leaf.name=? AND authored_parent.slug=?)",params:[shelf.slug,shelf.name,shelf.parentSlug]}:null;
+  return shelf?{sql:"EXISTS (SELECT 1 FROM categories authored_leaf JOIN categories authored_parent ON authored_leaf.parent_id=authored_parent.id JOIN categories authored_root ON authored_parent.parent_id=authored_root.id WHERE authored_leaf.id IN (p.category_id,p.subcategory_id) AND authored_leaf.slug=? AND authored_leaf.name=? AND authored_parent.slug=? AND authored_root.slug=? AND authored_root.parent_id IS NULL)",params:[shelf.slug,shelf.name,shelf.parentSlug,shelf.departmentSlug]}:null;
 }
 export interface ProductTypeIntent {
   type: readonly string[];

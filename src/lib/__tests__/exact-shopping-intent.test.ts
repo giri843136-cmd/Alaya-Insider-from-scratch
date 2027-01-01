@@ -64,7 +64,7 @@ test('suggestion rail lists actual shelf products and category, never unrelated 
   {name:'Handcrafted Home Accents unrelated',slug:'wrong-accent',brand_name:'Acme',category_name:'Other',category_slug:'other',department_slug:'collectibles-art-handmade'},
   {name:wrong,slug:'wrong-tee',brand_name:brand,category_name:'Other',category_slug:'other'},
   {name:correct,slug:'right-polo',brand_name:'Acme',category_name:'Other',category_slug:'other'},
- ],categories:[{name:'Handcrafted Home Accents',slug:'handcrafted-home-accents',parent_name:'Handmade & Artisan Objects',parent_slug:'handmade-artisan-objects',is_department:false}],brands:[],collections:[],articles:[]};
+ ],categories:[{name:'Collectibles, Art & Handmade',slug:'collectibles-art-handmade',is_department:true},{name:'Handmade & Artisan Objects',slug:'handmade-artisan-objects',parent_slug:'collectibles-art-handmade',parent_name:'Collectibles, Art & Handmade',is_department:false},{name:'Handcrafted Home Accents',slug:'handcrafted-home-accents',parent_name:'Handmade & Artisan Objects',parent_slug:'handmade-artisan-objects',is_department:false}],brands:[],collections:[],articles:[]};
  const shelf=buildSuggestions(catalog,'handcrafted home accents').suggestions;
  expect(shelf.some(x=>x.type==='product'&&x.href.endsWith('/genuine-accent'))).toBe(true);
  expect(shelf.some(x=>x.type==='category'&&x.href.includes('handcrafted-home-accents'))).toBe(true);
