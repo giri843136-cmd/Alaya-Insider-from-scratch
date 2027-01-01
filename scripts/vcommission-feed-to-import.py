@@ -25,6 +25,7 @@ Usage:
   python3 scripts/vcommission-feed-to-import.py <feed.csv> <out.csv> [--report out.json]
 """
 
+from urllib.parse import parse_qs, urlsplit
 import csv
 import json
 import os
@@ -570,8 +571,47 @@ def title_key(s):
 
 
 def money(v):
-    m = re.search(r"([0-9]+(?:\.[0-9]+)?)", v or "")
-    return m.group(1) if m else ""
+    # Reject ranges, negative amounts and currencies other than INR.
+    match = re.fullmatch(r"(?:INR\s*|₹\s*)?(\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.(\d{1,2}))?(?:\s*INR)?", (v or "").strip(), re.I)
+    return match.group(1).replace(",", "") + ("." + match.group(2) if match.group(2) else "") if match else ""
+
+
+CAMPAIGNS = {
+    "10240": ("Tata CLiQ", "tatacliq", "tatacliq.com"),
+    "10364": ("AJIO", "ajio", "ajio.com"),
+}
+
+
+def refusal_reason(row):
+    campaign = (row.get("campaign_id") or "").strip()
+    if campaign not in CAMPAIGNS:
+        return "unmapped campaign"
+    if _norm(row.get("availability") or "").replace("_", " ") not in ("in stock", "instock"):
+        return "stock not confirmed"
+    if (row.get("currency") or "INR").strip().upper() != "INR":
+        return "wrong market currency"
+    landing, tracking, image = [(row.get(k) or "").strip() for k in ("url", "tracking_url", "image_url")]
+    if max(len(image), len(tracking)) > 2000 or len(landing) > 1000:
+        return "URL exceeds import limit"
+    try:
+        for value in (landing, tracking, image):
+            link = urlsplit(value)
+            if (not link.hostname or link.scheme != "https" or link.username is not None
+                    or link.port not in (None, 443) or re.search(r"[\\\s\x00-\x1f]", value)):
+                return "missing or malformed HTTPS link"
+        merchant = CAMPAIGNS[campaign][2]
+        target = urlsplit(landing)
+        if target.hostname not in (merchant, "www." + merchant) or not target.path.strip("/"):
+            return "unexpected merchant or missing product path"
+        click = urlsplit(tracking)
+        params = parse_qs(click.query, keep_blank_values=True)
+        if (click.hostname != "track.vcommission.com" or click.path != "/click"
+                or params.get("pub_id") != ["134252"] or params.get("campaign_id") != [campaign]
+                or params.get("url") != [landing]):
+            return "tracking publisher, campaign or product mismatch"
+    except ValueError:
+        return "invalid URL"
+    return None
 
 
 def gender_of(row):
@@ -581,8 +621,20 @@ def gender_of(row):
     return None
 
 
+with open(os.path.join(os.path.dirname(__file__), "vcommission-maps", "ajio-10364.json"), encoding="utf-8") as mapping:
+    AJIO_TYPES = {k: v for k, v in json.load(mapping).items() if not k.startswith("_")}
+
+
 def map_category(row):
     """(department, category, subcategory) or (None, None, None) when unknown."""
+    if (row.get("campaign_id") or "").strip() == "10364":
+        bucket = AJIO_TYPES.get((row.get("product_type") or "").strip())
+        if isinstance(bucket, list):
+            bucket = next((rule["to"] for rule in bucket
+                           if re.search(rule.get("match", ""), row.get("name") or "", re.I)), None)
+        if isinstance(bucket, str) and bucket.count(">") == 2:
+            return tuple(bucket.split(">"))
+        return (None, None, None)
     key = _norm(row.get("google_product_category", ""))
     # The name outranks the feed's product_type for APPAREL, because that column
     # is unisex on thousands of garments that are plainly women's or men's.
@@ -677,8 +729,11 @@ def read_feed(path):
     SUPPLIER_ID_RE above for why that was wrong.
     """
     products, broken, dup_rows = {}, 0, 0
-    with open(path, newline="", encoding="utf-8", errors="replace") as f:
-        for row in csv.DictReader(f):
+    with open(path, newline="", encoding="utf-8-sig", errors="replace") as f:
+        reader = csv.DictReader(f)
+        if not {"product_id", "name", "url", "campaign_id"}.issubset(reader.fieldnames or []):
+            raise ValueError("Expected a vCommission product CSV, not a login page or campaign listing")
+        for row in reader:
             pid = (row.get("product_id") or "").strip()
             if not is_supplier_product_id(pid):
                 broken += 1
@@ -761,7 +816,12 @@ def build_rows(products):
 
         dept, cat, sub = correct_age(row, (dept, cat, sub))
 
-        price = money(row.get("sale_price")) or money(row.get("price"))
+        reason = refusal_reason(row)
+        if reason:
+            yield None, (pid, reason)
+            continue
+        store, source, _ = CAMPAIGNS[row["campaign_id"].strip()]
+        price = money((row.get("sale_price") or "").strip() or row.get("price"))
         if not price or float(price) <= 0:
             yield None, (pid, "no usable selling price in the feed")
             continue
@@ -809,8 +869,7 @@ def build_rows(products):
             "is_featured": "no",
             "is_trending": "no",
             "is_editors_pick": "no",
-            # Ready to publish — the owner's own step is the one that puts it live.
-            "status": "ready",
+            "status": "draft",
             "short_description": short,
             "why_we_recommend": "",
             "best_for": "",
@@ -838,20 +897,20 @@ def build_rows(products):
             "seo_description": seo_desc,
             "canonical_url": landing[:1000],
             "focus_keyword": name[:200],
-            "global_active": "yes",
-            "global_affiliate_url": track[:2000],
-            "global_affiliate_network": "vCommission",
-            "global_tracking_id": "134252",
-            "global_cta_label": "View at Tata CLiQ",
-            "global_store_label": "Tata CLiQ",
+            "global_active": "no",
+            "global_affiliate_url": "",
+            "global_affiliate_network": "",
+            "global_tracking_id": "",
+            "global_cta_label": "",
+            "global_store_label": "",
             "us_affiliate_url": "",
-            "india_active": "no",
-            "india_affiliate_url": "",
-            "india_affiliate_network": "",
-            "india_tracking_id": "",
-            "india_cta_label": "",
-            "india_store_label": "",
-            "marketplace": "Tata CLiQ",
+            "india_active": "yes",
+            "india_affiliate_url": track,
+            "india_affiliate_network": "vCommission",
+            "india_tracking_id": "134252",
+            "india_cta_label": f"View at {store}",
+            "india_store_label": store,
+            "marketplace": store,
             "affiliate_url": "",
             "affiliate_network": "",
             "tracking_id": "",
@@ -859,7 +918,7 @@ def build_rows(products):
             "asin": "",
             "india_asin": "",
             "us_asin": "",
-            "sync_source": "tatacliq",
+            "sync_source": source,
         }, None
 
 

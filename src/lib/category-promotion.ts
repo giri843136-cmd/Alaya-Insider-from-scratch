@@ -166,8 +166,8 @@ export function hasLiveProduct(slug: string, index?: LiveCategoryIndex): boolean
  * The promotable predicate still controls ordering/badging, never visibility.
  * One query plus the existing set lookup — no N+1.
  */
-export function getNavDepartments(): Array<{ slug: string; name: string; is_live: boolean }> {
-  return getDepartmentsWithVisibility()
+export function getNavDepartments(index?: LiveCategoryIndex): Array<{ slug: string; name: string; is_live: boolean }> {
+  return getDepartmentsWithVisibility(index)
     .filter((d) => d.show_in_nav === 1)
     .map((d) => ({ slug: d.slug, name: d.name, is_live: d.is_live }));
 }
@@ -177,7 +177,7 @@ export function getNavDepartments(): Array<{ slug: string; name: string; is_live
  * `show_in_nav` per department, so it needs the full list INCLUDING the
  * hidden ones. One query either way. Never used by the storefront.
  */
-export function getDepartmentsWithVisibility(): Array<{
+export function getDepartmentsWithVisibility(index = getLiveCategoryIndex()): Array<{
   slug: string;
   name: string;
   is_live: boolean;
@@ -186,7 +186,6 @@ export function getDepartmentsWithVisibility(): Array<{
 }> {
   ensureDbReady();
   const db = getDb();
-  const index = getLiveCategoryIndex();
   const promotable = getPromotableCategorySlugs(index);
   const rows = db
     .prepare(

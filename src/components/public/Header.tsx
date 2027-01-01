@@ -162,7 +162,7 @@ export default function Header({
       >
         <option value="">All</option>
         {navDepartments.map((c) => (
-          <option key={c.slug} value={c.slug}>{c.name}</option>
+          <option key={c.slug} value={c.slug}>{c.name}{c.is_live === false ? ' (Coming soon)' : ''}</option>
         ))}
       </select>
       {/* 2026-11-26 (owner request): the input is now the live autocomplete.
@@ -259,7 +259,7 @@ export default function Header({
           <Link href="/products" className="chrome-link shrink-0">Catalogue</Link>
           {navDepartments.map((category) => (
             <Link key={category.slug} href={`/category/${category.slug}`} className="chrome-link shrink-0">
-              {category.name}
+              {category.name}{category.is_live === false && <span className="ml-1 text-xs font-normal text-ink-muted"> (Coming soon)</span>}
             </Link>
           ))}
 
@@ -293,7 +293,7 @@ export default function Header({
                       onClick={() => setMenuOpen(false)}
                       className="block rounded px-1.5 py-1.5 text-[13px] text-[#0f1111] hover:bg-cream hover:underline"
                     >
-                      {category.name}
+                      {category.name}{category.is_live === false && <span className="ml-1 text-xs font-normal text-ink-muted"> (Coming soon)</span>}
                     </Link>
                   </li>
                 ))}
@@ -345,7 +345,7 @@ export default function Header({
               <nav aria-label="Mobile departments" className="mb-5 divide-y divide-cardline border-y border-cardline">
                 {navDepartments.map((category) => (
                   <Link key={category.slug} href={`/category/${category.slug}`} onClick={() => setMobileOpen(false)} className="flex items-center justify-between py-3 text-[14px] text-[#0f1111]">
-                    {category.name}
+                    {category.name}{category.is_live === false && <span className="ml-1 text-xs font-normal text-ink-muted"> (Coming soon)</span>}
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6" /></svg>
                   </Link>
                 ))}

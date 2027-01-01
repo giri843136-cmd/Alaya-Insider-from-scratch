@@ -203,3 +203,7 @@ The Insider Letter now schedules mail on the Node server. Confirm SMTP delivery 
 Product pages now offer purchase checks for eight shopping contexts and distinguish suggested accessories from confirmed model fit.
 
 Follow-up to 57cd982 (local build passed). Reproduced sandals for “power bank” on production. Added compound noun and accessory filtering in product-search-relevance, with 73 cross-department tests passing on isolated data. Targeted lint and type check passed. No catalogue writes. Live verification pending.
+
+## Department discovery and feed safety · 2027-01-01 · base 043e622
+
+Header and category pages distinguish empty departments and link to populated alternatives using the live index. The offline vCommission converter maps AJIO and Tata CLiQ to India drafts, checks link identity and rejects uncertain rows. Local checks passed TypeScript, scoped lint and 112 focused tests (15 skipped). Archived AJIO feed produced 92 draft candidates offline. No product imports or media changes. Recheck backup health before bulk changes.
