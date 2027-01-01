@@ -39,6 +39,7 @@ const TYPES: readonly (readonly string[])[] = [
   ['perfume','perfumes'], ['mascara','mascaras'], ['serum','serums'],
   ['earring','earrings'], ['necklace','necklaces'], ['bangle','bangles'], ['bracelet','bracelets'],
   ['jean', 'jeans'], ['pant', 'pants', 'trouser', 'trousers'], ['sock', 'socks'],
+  ['polo tshirt','polo tshirts','polo shirt','polo shirts','polo collar tshirt','polo collar tshirts','polo collar shirt','polo collar shirts','polo tee','polo tees'],
   ['tshirt','tshirts','tee','tees'], ['shirt', 'shirts'], ['saree', 'sarees', 'sari', 'saris'], ['kurta', 'kurtas', 'kurti', 'kurtis'],
   ['dress', 'dresses'], ['bikini', 'bikinis'], ['swimsuit', 'swimsuits', 'swimwear'],
   ['vest', 'vests'], ['sandals', 'sandal'], ['sneakers', 'sneaker'], ['boots', 'boot'],
@@ -96,6 +97,15 @@ const FIXED_QUALIFIERS = new Set([
 ]);
 
 export interface ProductTextFilter { sql: string; params: string[] }
+/** Only reviewed exact authored shelf phrases. No broad textual or approximate category fallback. */
+export function authoredSearchShelf(query:string){
+  return foldQueryWords(query).join(' ')==='handcrafted home accents'
+    ? {name:'Handcrafted Home Accents',slug:'handcrafted-home-accents',parentSlug:'handmade-artisan-objects'} : null;
+}
+export function authoredShelfFilter(query:string):ProductTextFilter|null{
+  const shelf=authoredSearchShelf(query);
+  return shelf?{sql:"EXISTS (SELECT 1 FROM categories authored_leaf JOIN categories authored_parent ON authored_leaf.parent_id=authored_parent.id WHERE authored_leaf.id IN (p.category_id,p.subcategory_id) AND authored_leaf.slug=? AND authored_leaf.name=? AND authored_parent.slug=?)",params:[shelf.slug,shelf.name,shelf.parentSlug]}:null;
+}
 export interface ProductTypeIntent {
   type: readonly string[];
   modifiers: string[];
@@ -137,6 +147,7 @@ const TYPE_RULES: Record<string, TypeRule> = {
   pant: {excluded:['kurta','kurtas','kurti','kurtis','dupatta','dupatta set','saree','sari','dress','dresses','shirt','shirts','tshirt','tshirts','top','tops','blouse','blouses','suit set'],categoryNames:[]},
   belt: {excluded:['bathrobe','bathrobes','bath robe','bath robes','robe','robes','kurta','kurtas','dress','dresses','coat','coats','trench coat','shirt','shirts','skirt','skirts','belt loops','belt loop','pants','trousers'],categoryNames:[]},
   bangle: {excluded:['bangle box','bangle boxes','bangle holder','bangle holders','bangle stand','bangle stands','bangle organizer','bangle organiser'],categoryNames:[]},
+  'polo tshirt': {excluded:['round neck','crew neck','v neck'],categoryNames:[]},
   shirt: {excluded: ['tshirt','tshirts','dress','dresses'], categoryNames: []},
   lamp:{excluded:['bulb','bulbs','shade','shades','holder','holders'],categoryNames:[]},
   helmet:{excluded:['visor','visors','liner','liners','bag','bags','mount','mounts'],categoryNames:[]},
@@ -214,6 +225,8 @@ export function productTypeIntent(query: string, allowAdjacentTypo = false): Pro
   // accessory noun (dog food bowl, vacuum cleaner filter) to take precedence.
   const words: string[] = [];
   for (let i = 0; i < rawWords.length; i++) {
+    const triple = rawWords.slice(i,i+3).join(' ');
+    if (i+2<rawWords.length&&TYPES.some(group=>group.includes(triple))) {words.push(triple);i+=2;continue;}
     const pair = rawWords.slice(i, i + 2).join(' ');
     if (i + 1 < rawWords.length && TYPES.some((group) => group.includes(pair))) {
       words.push(pair);
@@ -306,7 +319,7 @@ function modifierFilter(word: string): ProductTextFilter {
 export function productTypeFilter(query: string, fuzzy = false, original = query): ProductTextFilter | null {
   const intent = productTypeIntent(query, fuzzy);
   if (!intent) return null;
-  const apparel = ['shirt','tshirt'].includes(intent.type[0]);
+  const apparel = ['shirt','tshirt','polo tshirt'].includes(intent.type[0]);
   const normalizedTitle = apparel
     ? "REPLACE(REPLACE(' ' || " + TITLE + ", ' t-shirt', ' tshirt'), ' t shirt', ' tshirt')" : TITLE;
   const classWord = tokenFilter(normalizedTitle, intent.type, apparel ? normalizedTitle : NAME);
@@ -357,7 +370,7 @@ export function productTypeMatchesName(
   const fullName = name.toLowerCase();
   if (!fuzzy && (fullName === original.trim().toLowerCase() || (fullBrand && fullBrand === original.trim().toLowerCase()))) return true;
   const title = fullBrand && fullName.startsWith(fullBrand + ' ') ? fullName.slice(fullBrand.length + 1) : fullName;
-  const orderedTitleWords = foldWords(['shirt','tshirt'].includes(intent.type[0])
+  const orderedTitleWords = foldWords(['shirt','tshirt','polo tshirt'].includes(intent.type[0])
     ? title.replace(/\bt[- ]+shirt(s?)\b/g, 'tshirt$1') : title);
   const titleWords = new Set(orderedTitleWords);
   const titlePhrase = ' ' + orderedTitleWords.join(' ') + ' ';
