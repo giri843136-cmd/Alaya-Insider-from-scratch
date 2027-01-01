@@ -89,6 +89,13 @@ export function initializeDatabase() {
       FOREIGN KEY (category_id) REFERENCES categories(id) ON DELETE SET NULL,
       FOREIGN KEY (subcategory_id) REFERENCES categories(id) ON DELETE SET NULL
     );
+    -- Private merchant proof is separated from every public SELECT p.* surface.
+    CREATE TABLE IF NOT EXISTS cj_us_source_evidence (
+      product_id TEXT PRIMARY KEY REFERENCES products(id) ON DELETE CASCADE,
+      evidence TEXT NOT NULL,
+      reviewed_by TEXT NOT NULL,
+      reviewed_at TEXT NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS idx_products_status ON products(status);
     CREATE INDEX IF NOT EXISTS idx_products_category ON products(category_id);
     CREATE INDEX IF NOT EXISTS idx_products_brand ON products(brand_id);

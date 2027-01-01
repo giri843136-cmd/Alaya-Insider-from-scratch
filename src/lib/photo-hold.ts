@@ -20,7 +20,7 @@ function plan(db:DB, action:PhotoAction, batch:string, user:string) {
     // Never republish an edited draft or a previously unpublished product.
     const rows = db.prepare(`SELECT h.id,h.slug,h.expected,h.recorded FROM product_photo_holds h
       JOIN products p ON p.id=h.id AND p.slug=h.slug AND p.updated_at=h.stamp
-      WHERE h.batch=? AND h.undone IS NULL AND p.deleted_at IS NULL AND p.status='draft' ORDER BY h.id`);
+      WHERE h.batch=? AND h.undone IS NULL AND p.deleted_at IS NULL AND p.status='draft' AND COALESCE(p.global_market_scope,'worldwide')<>'us_only' ORDER BY h.id`);
     for (const r of rows.iterate(batch) as Iterable<{id:string;slug:string;expected:string;recorded:string}>)
       entries.push([r.id,r.slug,r.expected,r.recorded]);
   } else {
@@ -60,7 +60,7 @@ export function applyPhotoHold(db:DB,action:PhotoAction,batch:string,user:string
       SELECT ?,id,slug,?,?,?,updated_at FROM products WHERE id=? AND slug=? AND status='published' AND deleted_at IS NULL`);
     const hold=db.prepare("UPDATE products SET status='draft',updated_at=? WHERE id=? AND status='published' AND deleted_at IS NULL");
     const restore=db.prepare(`UPDATE products SET status='published',updated_at=?
-      WHERE id=? AND status='draft' AND deleted_at IS NULL AND updated_at=(
+      WHERE id=? AND status='draft' AND deleted_at IS NULL AND COALESCE(global_market_scope,'worldwide')<>'us_only' AND updated_at=(
         SELECT stamp FROM product_photo_holds WHERE batch=? AND id=products.id AND undone IS NULL)`);
     const mark=db.prepare("UPDATE product_photo_holds SET undone=? WHERE batch=? AND id=? AND undone IS NULL");
     for(const [id,slug,expected,recorded] of entries){

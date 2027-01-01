@@ -8,9 +8,9 @@ import { GET } from '@/app/api/products/recommendations/route';
 beforeEach(() => {
   holder.db = new Database(':memory:');
   holder.db.exec(`CREATE TABLE brands(id TEXT PRIMARY KEY,name TEXT); CREATE TABLE categories(id TEXT PRIMARY KEY,name TEXT);
-  CREATE TABLE products(id TEXT PRIMARY KEY,slug TEXT,name TEXT,primary_image TEXT,brand_id TEXT,category_id TEXT,status TEXT,deleted_at TEXT,is_editors_pick INTEGER,created_at TEXT,current_price INTEGER);
+  CREATE TABLE products(global_market_scope TEXT DEFAULT 'worldwide',id TEXT PRIMARY KEY,slug TEXT,name TEXT,primary_image TEXT,brand_id TEXT,category_id TEXT,status TEXT,deleted_at TEXT,is_editors_pick INTEGER,created_at TEXT,current_price INTEGER);
   INSERT INTO categories VALUES('c','Category'),('d','Other');
-  INSERT INTO products VALUES('1','viewed','Viewed','',NULL,'c','published',NULL,0,'2026-01-01',999),('2','related','Related','',NULL,'c','published',NULL,1,'2026-01-02',888),('3','draft','Draft','',NULL,'c','draft',NULL,1,'2026-01-02',777),('4','other','Other','',NULL,'d','published',NULL,1,'2026-01-02',666);
+  INSERT INTO products(id,slug,name,primary_image,brand_id,category_id,status,deleted_at,is_editors_pick,created_at,current_price) VALUES('1','viewed','Viewed','',NULL,'c','published',NULL,0,'2026-01-01',999),('2','related','Related','',NULL,'c','published',NULL,1,'2026-01-02',888),('3','draft','Draft','',NULL,'c','draft',NULL,1,'2026-01-02',777),('4','other','Other','',NULL,'d','published',NULL,1,'2026-01-02',666);
   ALTER TABLE products ADD COLUMN gallery_images TEXT;
   ALTER TABLE products ADD COLUMN availability TEXT;
   ALTER TABLE products ADD COLUMN subcategory_id TEXT;`);

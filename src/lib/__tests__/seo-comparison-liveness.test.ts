@@ -4,6 +4,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { countLiveComparisonProducts } from '@/lib/comparison-liveness';
 
 const db = new Database(':memory:');
+jest.mock('next/headers', () => ({ headers: async () => new Headers() }));
 jest.mock('@/lib/init', () => ({ ensureDbReady: () => {} }));
 jest.mock('@/lib/db', () => ({ __esModule: true, default: () => db }));
 jest.mock('next/link', () => ({ __esModule: true, default: (props: any) => createElement('a', props, props.children) }));
@@ -12,7 +13,7 @@ jest.mock('next/navigation', () => ({ useRouter: () => ({}), usePathname: () => 
 beforeAll(() => db.exec(`CREATE TABLE comparisons (slug TEXT,title TEXT,description TEXT,product_ids TEXT,status TEXT,created_at TEXT);
   CREATE TABLE categories (id TEXT PRIMARY KEY, name TEXT, slug TEXT, parent_id TEXT);
     CREATE TABLE brands (id TEXT PRIMARY KEY, name TEXT);
-    CREATE TABLE products (id TEXT, primary_image TEXT, gallery_images TEXT, global_store_label TEXT, status TEXT, deleted_at TEXT,
+    CREATE TABLE products (global_market_scope TEXT DEFAULT 'worldwide',id TEXT, primary_image TEXT, gallery_images TEXT, global_store_label TEXT, status TEXT, deleted_at TEXT,
       name TEXT, slug TEXT, image_alt TEXT, brand_id TEXT, category_id TEXT, availability TEXT,
       global_active INTEGER, india_active INTEGER, us_affiliate_url TEXT, india_affiliate_url TEXT,
       global_affiliate_url TEXT, published_at TEXT);
@@ -31,10 +32,10 @@ test('metadata and promotion flip with the second live product', async () => {
   const { default: Index } = await import('@/app/(public)/compare/page');
   const params = Promise.resolve({slug:'x'});
   expect((await generateMetadata({params})).robots).toEqual({index:false,follow:true});
-  expect(renderToStaticMarkup(createElement(Index))).not.toContain('href="/compare/x"');
+  expect(renderToStaticMarkup(await Index())).not.toContain('href="/compare/x"');
   db.prepare("UPDATE products SET status='published' WHERE id='two'").run();
   expect((await generateMetadata({params})).robots).toBeUndefined();
-  expect(renderToStaticMarkup(createElement(Index))).toContain('href="/compare/x"');
+  expect(renderToStaticMarkup(await Index())).toContain('href="/compare/x"');
   db.prepare("UPDATE products SET deleted_at='2020' WHERE id='two'").run();
   expect((await generateMetadata({params})).robots).toEqual({index:false,follow:true});
 });

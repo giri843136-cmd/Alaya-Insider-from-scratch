@@ -20,6 +20,7 @@ export function globalScopeErrors(row:ScopeRow):string[]{
     errors.push('US-only requires an active Global merchant destination the verified merchant store name and affiliate network.');
   if(!disabled(row.india_active)||[row.india_affiliate_url,row.india_asin,row.us_asin,row.us_affiliate_url,row.affiliate_url].some(present))
     errors.push('US-only merchant scope requires India inactive and India, Amazon US and legacy affiliate fields blank. Use Global merchant URL only.');
+  if(present(row.sync_source))errors.push('US-only merchant scope does not support legacy retailer sync adapters.');
   if(present(row.canonical_url))errors.push('US-only merchant listings use their own canonical; leave the retailer canonical override blank.');
   if(String(row.currency??'').toUpperCase()!=='USD')errors.push('US-only merchant scope requires explicit USD currency.');
   // Extra destinations are not part of this narrow staged merchant workflow.

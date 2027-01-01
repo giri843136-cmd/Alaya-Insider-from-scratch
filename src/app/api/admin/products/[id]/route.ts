@@ -126,7 +126,9 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
     }
 
     // Draft-safety validation with per-field, human-readable messages.
-    const scopeErrors=globalScopeErrors({...existing,...data});
+    if(existing.global_market_scope==='us_only' && data.global_market_scope && data.global_market_scope!=='us_only')return NextResponse.json({error:'US-only market cannot be expanded by the generic product editor.'},{status:400});
+    const requestedScope=data.global_market_scope || existing.global_market_scope || 'worldwide';
+    const scopeErrors=globalScopeErrors({...existing,...data,global_market_scope:requestedScope});
     if(scopeErrors.length)return NextResponse.json({error:'Please fix market scope',field_errors:{global_market_scope:scopeErrors.join(' ')},errors:scopeErrors},{status:400});
     const draft = validateProductDraft(data);
     if (Object.keys(draft.field_errors).length > 0) {
@@ -240,7 +242,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       // '' = derive it (marketplace the URL names, else the storefront this
       // column serves). Bounded like every other label field.
       global_store_label: String(data.global_store_label ?? existing.global_store_label ?? '').trim().slice(0, 40),
-      global_market_scope: data.global_market_scope===undefined ? (existing.global_market_scope ?? 'worldwide') : (data.global_market_scope || 'worldwide'),
+      global_market_scope: requestedScope,
       global_active: data.global_active !== undefined ? (data.global_active ? 1 : 0) : existing.global_active,
       india_affiliate_url: data.india_affiliate_url ?? existing.india_affiliate_url,
       india_affiliate_network: data.india_affiliate_network ?? existing.india_affiliate_network,

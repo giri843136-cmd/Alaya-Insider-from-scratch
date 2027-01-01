@@ -1,3 +1,4 @@
+import {validateCjUsMedia} from './cj-us-market-media';
 import {globalScopeErrors} from './global-market-scope';
 import { existsSync } from 'fs';
 import { join } from 'path';
@@ -571,6 +572,10 @@ export function insertProduct(
   }
 
   const baseSlug = row.slug || slugifyName(row.name);
+  if(row.global_market_scope==='us_only'){
+    if(!/^CJ-7889430-\d+$/.test(row.sku||''))return {...base,error:'US-only source requires its namespaced literal merchant SKU.'};
+    if(prepareCached(db,'SELECT 1 FROM products WHERE sku = ? OR slug = ?').get(row.sku,baseSlug))return {...base,error:'US-only staged imports are create-only; SKU or slug already exists.'};
+  }
   // WHERE THE PRODUCT LIVES. The pair is resolved together because the owner's
   // sheet writes the leaf first and its branch second (see
   // resolveCategoryPlacement) — the placement decides BOTH ids or refuses.
@@ -629,6 +634,8 @@ export function insertProduct(
   const binned = asinMatch ? null : findBinnedProduct(db, row, baseSlug, identity);
   if(row.global_market_scope==='us_only'&&(asinMatch||binned))return {...base,error:'US-only staged imports are create-only; identity already exists.'};
   if (binned) {
+    const binnedScope=prepareCached(db,'SELECT global_market_scope FROM products WHERE id = ?').get(binned.id) as {global_market_scope?:string}|undefined;
+    if(binnedScope?.global_market_scope==='us_only')return {...base,error:'US-only products require a separate reviewed restore; bulk import is create-only.'};
     restoreFromBin(db, binned, row, userId, warnings, identity);
     restored = true;
   }
@@ -656,6 +663,7 @@ export function insertProduct(
     if(row.global_market_scope==='us_only')return {...base,error:'US-only staged imports are create-only; identity already exists.'};
     const asinMatch = match;
     const existing = prepareCached(db, 'SELECT * FROM products WHERE id = ?').get(asinMatch.id) as any;
+    if(existing.global_market_scope==='us_only')return {...base,error:'US-only products require a separate reviewed update; bulk import is create-only.'};
     const sup = row.supplied ?? {};
     // A supplied slug mirrors ProductEditor: validate at parse time, then
     // refuse a collision here. An absent/blank slug leaves an existing URL
@@ -920,6 +928,7 @@ export function insertProduct(
     return null;
   })();
   if (tombstoned) {
+    if(row.global_market_scope==='us_only')return {...base,error:'US-only create-only imports cannot reuse a tombstoned slug.'};
     try {
       prepareCached(db, 'DELETE FROM product_deletions WHERE slug = ?').run(baseSlug);
     } catch {
@@ -986,6 +995,10 @@ export function insertProduct(
   ];
   const scopeErrors=globalScopeErrors({...Object.fromEntries(cols),status});
   if(scopeErrors.length)return {...base,error:scopeErrors.join('; ')};
+  if(row.global_market_scope==='us_only' && row.global_market_evidence){
+    const proofErrors=validateCjUsMedia(db,{...Object.fromEntries(cols),global_market_evidence:row.global_market_evidence},userId);
+    if(proofErrors.length)return {...base,error:proofErrors.join('; ')};
+  }
   if (status === 'published') {
     const blockers = validateProductPublish(Object.fromEntries(cols), null);
     if (blockers.length > 0) {
@@ -998,6 +1011,9 @@ export function insertProduct(
     `INSERT INTO products (${cols.map(c => c[0]).join(',')}) VALUES (${cols.map(() => '?').join(',')})`
   ).run(...cols.map(c => c[1]));
 
+  if(row.global_market_scope==='us_only' && row.global_market_evidence){
+    db.prepare('INSERT INTO cj_us_source_evidence(product_id,evidence,reviewed_by,reviewed_at) VALUES(?,?,?,?)').run(id,row.global_market_evidence,userId,new Date().toISOString());
+  }
   prepareCached(db, 'INSERT INTO activity_logs (id, user_id, action, entity_type, entity_id, details) VALUES (?, ?, ?, ?, ?, ?)')
     .run(uuid(), userId, 'imported', 'product', id, `Product "${row.name}" imported from CSV (${status})`);
 

@@ -46,13 +46,13 @@ function makeDb(file = ':memory:') {
   db.prepare("INSERT INTO categories VALUES ('c1','Home, Furniture & Kitchen','home-kitchen',NULL)").run();
   db.prepare("INSERT INTO categories VALUES ('c2','Kitchen','kitchen','c1')").run();
   db.prepare(
-    "INSERT INTO products VALUES ('p1','Muji Aroma Diffuser','muji-aroma-diffuser','b1','c2',NULL,'published',NULL,1)",
+    "INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status,deleted_at,is_featured) VALUES ('p1','Muji Aroma Diffuser','muji-aroma-diffuser','b1','c2',NULL,'published',NULL,1)",
   ).run();
   db.prepare(
-    "INSERT INTO products VALUES ('p2','Secret Prototype','secret-prototype','b1','c2',NULL,'draft',NULL,0)",
+    "INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status,deleted_at,is_featured) VALUES ('p2','Secret Prototype','secret-prototype','b1','c2',NULL,'draft',NULL,0)",
   ).run();
   db.prepare(
-    "INSERT INTO products VALUES ('p3','Deleted Thing','deleted-thing','b1','c2',NULL,'published','2026-01-01',0)",
+    "INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status,deleted_at,is_featured) VALUES ('p3','Deleted Thing','deleted-thing','b1','c2',NULL,'published','2026-01-01',0)",
   ).run();
   db.prepare("INSERT INTO collections VALUES ('col1','Quiet Mornings','quiet-mornings',1,0)").run();
   db.prepare("INSERT INTO collections VALUES ('col2','Retired Set','retired-set',0,0)").run();
@@ -111,7 +111,7 @@ describe('freshness', () => {
   it('serves the cached snapshot until it is invalidated', () => {
     const db = makeDb();
     const first = getSearchCatalog(db);
-    db.prepare("INSERT INTO products VALUES ('p4','Muji Rice Cooker','muji-rice-cooker','b1','c2',NULL,'published',NULL,0)").run();
+    db.prepare("INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status,deleted_at,is_featured) VALUES ('p4','Muji Rice Cooker','muji-rice-cooker','b1','c2',NULL,'published',NULL,0)").run();
     expect(getSearchCatalog(db).products.map((p) => p.name)).not.toContain('Muji Rice Cooker');
     expect(getSearchCatalog(db)).toBe(first); // same object: no rebuild
   });
@@ -119,7 +119,7 @@ describe('freshness', () => {
   it('picks up a new product on the next keystroke after a write invalidates it', () => {
     const db = makeDb();
     getSearchCatalog(db);
-    db.prepare("INSERT INTO products VALUES ('p4','Muji Rice Cooker','muji-rice-cooker','b1','c2',NULL,'published',NULL,0)").run();
+    db.prepare("INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status,deleted_at,is_featured) VALUES ('p4','Muji Rice Cooker','muji-rice-cooker','b1','c2',NULL,'published',NULL,0)").run();
     invalidateSearchIndex();
     expect(getSearchCatalog(db).products.map((p) => p.name)).toContain('Muji Rice Cooker');
   });
@@ -144,7 +144,7 @@ describe('freshness', () => {
     try {
       const first = getSearchCatalog(reader);
       expect(first.products.map((p: any) => p.name)).not.toContain('Muji Air Purifier');
-      writer.prepare("INSERT INTO products VALUES ('p99','Muji Air Purifier','muji-air-purifier','b1','c2',NULL,'published',NULL,0)").run();
+      writer.prepare("INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status,deleted_at,is_featured) VALUES ('p99','Muji Air Purifier','muji-air-purifier','b1','c2',NULL,'published',NULL,0)").run();
       bumpCatalogueRevision(writer);
       const next = getSearchCatalog(reader);
       expect(next).not.toBe(first);
@@ -159,7 +159,7 @@ describe('freshness', () => {
   it('rebuilds by itself once the TTL expires (edits made directly in the database)', () => {
     const db = makeDb();
     getSearchCatalog(db);
-    db.prepare("INSERT INTO products VALUES ('p5','Muji Linen Shirt','muji-linen-shirt','b1','c2',NULL,'published',NULL,0)").run();
+    db.prepare("INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status,deleted_at,is_featured) VALUES ('p5','Muji Linen Shirt','muji-linen-shirt','b1','c2',NULL,'published',NULL,0)").run();
     const realNow = Date.now();
     const nowSpy = jest.spyOn(Date, 'now').mockReturnValue(realNow + SEARCH_INDEX_TTL_MS + 1);
     try {

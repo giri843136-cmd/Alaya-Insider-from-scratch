@@ -236,7 +236,7 @@ describe('UNIT B: import preview — see the future, write nothing', () => {
 });
 
 test('US-only merchant CSV has exact draft-only preview/apply and refuses duplicate or publication',async()=>{
- const csv='name,category,brand,status,currency,global_market_scope,global_active,india_active,global_affiliate_url,global_store_label,global_affiliate_network,primary_image,image_source\nExact US Scoped Fixture,Incident Beauty,Incident Brand,draft,USD,us_only,yes,no,https://affiliate.example.com/verified,Example Merchant,CJ Affiliate,/api/uploads/example.jpg,supplier-permissioned\n';
+ const csv='name,sku,category,brand,status,currency,global_market_scope,global_active,india_active,global_affiliate_url,global_store_label,global_affiliate_network,primary_image,image_source\nExact US Scoped Fixture,CJ-7889430-123456789,Incident Beauty,Incident Brand,draft,USD,us_only,yes,no,https://affiliate.example.com/verified,Example Merchant,CJ Affiliate,/api/uploads/example.jpg,supplier-permissioned\n';
  const beforeDb=dbh(),before=counts(beforeDb);beforeDb.close();
  const pre=await call(csv,true);
  expect(pre.status).toBe(200);expect(pre.body.counts['would-insert']).toBe(1);

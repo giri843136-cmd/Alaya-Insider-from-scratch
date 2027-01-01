@@ -246,6 +246,13 @@ create table if not exists "collection_products" (
   primary key ("collection_id", "product_id")
 );
 
+create table if not exists "cj_us_source_evidence" (
+  "product_id" text primary key,
+  "evidence" text not null,
+  "reviewed_by" text not null,
+  "reviewed_at" text not null
+);
+
 create table if not exists "collections" (
   "id" text primary key,
   "name" text not null,
@@ -616,6 +623,11 @@ create table if not exists "users" (
 );
 
 alter table "products" add column if not exists "global_market_scope" text not null default 'worldwide';
+do $$ begin
+  if not exists (select 1 from pg_constraint where conname = 'cj_us_source_evidence_fk_product_id') then
+    alter table "cj_us_source_evidence" add constraint "cj_us_source_evidence_fk_product_id" foreign key ("product_id") references "products" ("id") on delete cascade;
+  end if;
+end $$;
 do $$ begin
   if not exists (select 1 from pg_constraint where conname = 'products_global_market_scope_check' and conrelid = 'products'::regclass) then
     alter table "products" add constraint "products_global_market_scope_check" check (global_market_scope IN ('worldwide','us_only') AND (global_market_scope <> 'us_only' OR status <> 'published'));
