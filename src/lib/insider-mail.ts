@@ -18,7 +18,9 @@ export function mailDb(){
     subscriber_id TEXT PRIMARY KEY, generation TEXT NOT NULL,
     requested INTEGER NOT NULL, confirmed INTEGER, last_sent INTEGER DEFAULT 0 NOT NULL,
     retry_after INTEGER DEFAULT 0 NOT NULL, lease TEXT DEFAULT ''
-  )`);
+  );
+    CREATE TABLE IF NOT EXISTS insider_mail_attempts (id TEXT PRIMARY KEY, attempted INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS insider_mail_attempts_time ON insider_mail_attempts(attempted)`);
   return db;
 }
 const join = ' FROM newsletter_subscribers s JOIN insider_delivery d ON d.subscriber_id=s.id ';
@@ -29,11 +31,29 @@ function link(r:Reader, action:string){
 function escapeHtml(s:string){
   return s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
 }
+// Reserve before contacting SMTP. A single guarded INSERT serializes competing
+// SQLite writers; attempted sends count even after transport errors or restarts.
+// The 250/rolling-24h ceiling leaves headroom below Brevo's free 300/day limit.
+function reserveAttempt(){
+  const db=mailDb(),t=now();
+  const requested=Number(process.env.INSIDER_MAIL_DAILY_LIMIT||250);
+  const limit=Number.isInteger(requested)&&requested>0?Math.min(requested,250):250;
+  db.prepare('DELETE FROM insider_mail_attempts WHERE attempted<=?').run(t-day);
+  return db.prepare(`INSERT INTO insider_mail_attempts (id,attempted)
+    SELECT ?,? WHERE (SELECT COUNT(*) FROM insider_mail_attempts WHERE attempted>?)<?`)
+    .run(randomUUID(),t,t-day,limit).changes>0;
+}
 async function mail(r:Reader, subject:string, intro:string, links:string[][]){
-  const text = [intro,...links.map(([label,url])=>label+'\n'+url),'ALAYA INSIDER'].join('\n\n');
-  const html = '<div style="max-width:540px;margin:auto;padding:24px;font:17px/1.6 Georgia;color:#382a21"><strong>ALAYA INSIDER</strong><p>'+escapeHtml(intro)+'</p>'+
-    links.map(([label,url])=>'<p><a style="color:#734022" href="'+escapeHtml(url)+'">'+escapeHtml(label)+'</a></p>').join('')+'</div>';
-  try {return (await sendEmail({to:r.email,subject,text,html})).success} catch {return false}
+  try {
+    if(!isEmailConfigured()||!reserveAttempt())return false;
+    const address=process.env.INSIDER_MAILING_ADDRESS?.trim();
+    const footer=['ALAYA INSIDER',address].filter(Boolean).join(' · ');
+    const text = [intro,...links.map(([label,url])=>label+'\n'+url),footer].join('\n\n');
+    const html = '<div style="max-width:540px;margin:auto;padding:24px;font:17px/1.6 Georgia;color:#382a21"><strong>ALAYA INSIDER</strong><p>'+escapeHtml(intro)+'</p>'+
+      links.map(([label,url])=>'<p><a style="color:#734022" href="'+escapeHtml(url)+'">'+escapeHtml(label)+'</a></p>').join('')+
+      '<p style="font-size:13px;color:#6e625b">'+escapeHtml(footer)+'</p></div>';
+    return (await sendEmail({to:r.email,subject,text,html})).success;
+  }catch{return false}
 }
 export async function requestLetter(id:string){
   const db=mailDb(), t=now(), generation=randomUUID();
