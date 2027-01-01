@@ -98,24 +98,35 @@ describe('UNIT V: titles follow the basis rule', () => {
 
   it('V1: safeArticleDisplay composes the basis decision (five fields) and gates judgment + superlative + bifl in article titles', async () => {
     const { safeArticleDisplay } = await import('@/lib/seo');
-    const bare = safeArticleDisplay({ title: 'The Best Kitchen Essentials for 2024', excerpt: 'A practical guide to kitchen tools.' });
-    expect(bare.title).toBe('The Kitchen Essentials');
-    // The five fields restore JUDGMENT + EXPERIENTIAL wording (V2a) — but
-    // "Best" is SUPERLATIVE class: it needs the COMPARATIVE path (V2b), and
-    // the YEAR needs the refresh. Assert the exact class→basis mapping:
-    const withFive = safeArticleDisplay({ title: 'The Best Kitchen Essentials for 2024', excerpt: 'A practical guide.', ...FIVE });
-    expect(withFive.title).toBe('The Kitchen Essentials'); // superlative + stale year both stripped
-    const withFiveAndRefresh = safeArticleDisplay({
-      title: 'The Best Kitchen Essentials for 2026', excerpt: 'A practical guide.', ...FIVE,
-      updated_at: '2026-08-21 09:55:45',
-    });
-    expect(withFiveAndRefresh.title).toBe('The Kitchen Essentials for 2026'); // year backed; superlative still needs comparative
-    const fullyBacked = safeArticleDisplay({
-      title: 'The Best Kitchen Essentials for 2026', excerpt: 'A practical guide.', ...FIVE,
-      test_method: 'Compared against 12 knife and pan sets in a working kitchen.',
-      updated_at: '2026-08-21 09:55:45',
-    });
-    expect(fullyBacked.title).toBe('The Best Kitchen Essentials for 2026'); // all bases present → verbatim
+    // Anchor the editorial refresh fixtures and exercise the next year's expiry.
+    jest.useFakeTimers({now: new Date('2026-10-01T12:00:00Z')});
+    try {
+      const bare = safeArticleDisplay({ title: 'The Best Kitchen Essentials for 2024', excerpt: 'A practical guide to kitchen tools.' });
+      expect(bare.title).toBe('The Kitchen Essentials');
+      // The five fields restore JUDGMENT + EXPERIENTIAL wording (V2a) — but
+      // "Best" is SUPERLATIVE class: it needs the COMPARATIVE path (V2b), and
+      // the YEAR needs the refresh. Assert the exact class→basis mapping:
+      const withFive = safeArticleDisplay({ title: 'The Best Kitchen Essentials for 2024', excerpt: 'A practical guide.', ...FIVE });
+      expect(withFive.title).toBe('The Kitchen Essentials'); // superlative + stale year both stripped
+      const withFiveAndRefresh = safeArticleDisplay({
+        title: 'The Best Kitchen Essentials for 2026', excerpt: 'A practical guide.', ...FIVE,
+        updated_at: '2026-08-21 09:55:45',
+      });
+      expect(withFiveAndRefresh.title).toBe('The Kitchen Essentials for 2026'); // year backed; superlative still needs comparative
+      const fullyBacked = safeArticleDisplay({
+        title: 'The Best Kitchen Essentials for 2026', excerpt: 'A practical guide.', ...FIVE,
+        test_method: 'Compared against 12 knife and pan sets in a working kitchen.',
+        updated_at: '2026-08-21 09:55:45',
+      });
+      expect(fullyBacked.title).toBe('The Best Kitchen Essentials for 2026'); // all bases present → verbatim
+      jest.setSystemTime(new Date('2027-01-01T12:00:00Z'));
+      expect(safeArticleDisplay({
+        title: 'The Best Kitchen Essentials for 2026', ...FIVE,
+        updated_at: '2026-08-21 09:55:45',
+      }).title).toBe('The Kitchen Essentials');
+    } finally {
+      jest.useRealTimers();
+    }
   });
 
   it('V2a: EXPERIMENTAL basis (five fields) restores experiential AND judgment wording — with/without pairs, exact strings', async () => {
