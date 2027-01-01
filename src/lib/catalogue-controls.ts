@@ -36,3 +36,21 @@ export function catalogueHref(search: string, draft: CurrentFilters) {
   }
   return params.size ? '/products?' + params.toString() : '/products';
 }
+
+// Avoid eagerly rendering a thousand native <option> nodes on every mobile
+// catalogue visit. Every published brand remains reachable by initial or
+// Show more. This is a facet selector, not a second product-search box.
+// The active brand stays in the list even if its initial is not selected.
+export type CatalogueBrand = {id:string|number;name:string;slug:string};
+export const BRAND_PAGE_SIZE=60;
+const brandInitial=(name:string)=>name.normalize('NFKD').replace(/\p{M}/gu,'').match(/[\p{L}\p{N}]/u)?.[0].toUpperCase()||'Other';
+export function catalogueBrandInitials(brands:readonly CatalogueBrand[]){
+  return [...new Set(brands.map(brand=>brandInitial(brand.name)))].sort();
+}
+export function catalogueBrandChoices(brands:readonly CatalogueBrand[],initial:string,selected:string,limit=BRAND_PAGE_SIZE){
+  const matches=initial?brands.filter(brand=>brandInitial(brand.name)===initial):brands;
+  const choices=matches.slice(0,limit);
+  const active=selected&&brands.find(brand=>brand.slug===selected);
+  if(active&&!choices.some(brand=>brand.slug===selected))choices.unshift(active);
+  return {choices,total:matches.length,shown:Math.min(limit,matches.length)};
+}

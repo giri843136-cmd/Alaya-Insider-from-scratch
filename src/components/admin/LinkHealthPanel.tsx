@@ -30,7 +30,7 @@ type Check = {
 };
 
 type Sweep = {
-  summary: { checked: number; ok: number; review: number; untracked: number; products: number };
+  summary: { checked: number; ok: number; review: number; untracked: number; products: number; withoutDestination: number };
   results: Array<{ slug: string; name: string; state: string; field: string; kind: string; tracked: boolean; problems: string[] }>;
 };
 
@@ -72,7 +72,7 @@ export default function LinkHealthPanel() {
     setError(null);
     setSweep(null);
     setProgress('Scanning published products…');
-    const total: Sweep = {summary:{products:0, checked:0, ok:0, review:0, untracked:0}, results:[]};
+    const total: Sweep = {summary:{products:0, checked:0, ok:0, review:0, untracked:0, withoutDestination:0}, results:[]};
     let after = '';
     try {
       for (;;) {
@@ -82,7 +82,7 @@ export default function LinkHealthPanel() {
         }) as Sweep & {next?:string|null};
         if (!('next' in page) || page.next === after) throw new Error('Scan incomplete. Refresh and retry.');
         for (const key of Object.keys(total.summary) as Array<keyof Sweep['summary']>) {
-          total.summary[key] += page.summary[key];
+          total.summary[key] += page.summary[key] || 0;
         }
         total.results.push(...page.results.slice(0, 500 - total.results.length));
         setProgress(`Scanned ${total.summary.products} products…`);
@@ -107,9 +107,9 @@ export default function LinkHealthPanel() {
     <section className="border border-gray-200 rounded-md p-4 bg-white">
       <h2 className="text-sm font-semibold text-gray-700">Affiliate link checker</h2>
       <p className="text-[11px] text-gray-500 mt-1">
-        Paste a product tracking link. Never paste an API key. For vCommission, Check link requests
-        the merchant page directly. Check catalogue inspects stored URLs for up to 40 top products,
-        including disabled links. Scan published checks enabled primary URLs in batches without visiting retailers.
+        Paste a product tracking link. Never paste an API key. Check link requests supported merchants directly,
+        without visiting affiliate redirects. Amazon and unsupported merchants are format-only. Check catalogue inspects stored URLs for up to 40 top products,
+        including disabled links. Scan published checks all enabled stored primary, alternate, legacy and additional URLs without visiting retailers.
         These checks cannot confirm stock, campaign approval or earnings.
       </p>
 
@@ -158,7 +158,7 @@ export default function LinkHealthPanel() {
           <p className={check.tracked ? 'text-gray-500' : 'text-amber-600'}>
             {check.tracked ? 'Tracking fields detected.' : 'Tracking fields missing or unrecognised.'}
             {check.network === 'amazon' && ' Format only. No Amazon request was made.'}
-            {check.network === 'vcommission' && ' HTTP status refers to the merchant check only.'}
+            {check.network !== 'amazon' && typeof check.status === 'number' && check.reachable && ' HTTP status refers to the merchant check only.'}
             {[403, 429].includes(check.status ?? 0) && ' Automated check blocked or rate limited. Verify manually.'}
           </p>
           {check.destination && <p className="text-gray-500 break-all">→ {check.destination}</p>}
@@ -172,7 +172,7 @@ export default function LinkHealthPanel() {
               ))}
             </ul>
           ) : (
-            <p className="text-green-700">No format or HTTP issues detected. Check the final product manually.</p>
+            <p className="text-green-700">No issues detected in the checks performed. Campaign approval, attribution and final product identity still require verification.</p>
           )}
         </div>
       )}
@@ -184,6 +184,7 @@ export default function LinkHealthPanel() {
             <strong>{sweep.summary.ok}</strong> pass format checks ·{' '}
             <strong>{sweep.summary.review}</strong> need review ·{' '}
             <strong>{sweep.summary.untracked}</strong> missing tracking
+            {sweep.summary.withoutDestination > 0 && <> · <strong>{sweep.summary.withoutDestination}</strong> products without an enabled stored URL</>}
           </p>
           <ul className="list-disc pl-5 text-amber-800 mt-1 max-h-64 overflow-auto">
             {sweep.results.filter(r => r.state !== 'ok').map(r => (

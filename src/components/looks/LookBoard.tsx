@@ -15,7 +15,7 @@ import css from './Looks.module.css';
 function Picture({item,priority=false}:{item:Piece;priority?:boolean}){
   const [broken,setBroken]=useState<string|null>(null);
   return broken===item.image?<span className={css.unavailable}>{roleNames[item.role]}<br/>Photo unavailable</span>:
-    <img src={item.image} alt={item.name} referrerPolicy="no-referrer" loading={priority?'eager':'lazy'}
+    <img src={item.image} alt={item.name} referrerPolicy="no-referrer" loading={priority?'eager':'lazy'} fetchPriority={priority?'high':'auto'}
       decoding="async" width={420} height={530} onError={()=>setBroken(item.image)}/>;
 }
 function ChangeIcon(){return <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="M4 8h15l-4-4M20 16H5l4 4"/></svg>;}
@@ -123,7 +123,7 @@ export default function LookBoard({data,initial,available=[],studio=false}:{stud
         </div>:<div className={css.gallery} data-size={all.length}>
           {all.map((piece,i)=><div key={piece.slug} className={css.tile}>
             <Link href={'/product/'+piece.slug} prefetch={false} aria-label={'View '+piece.name}>
-              <Picture item={piece} priority/>
+              <Picture item={piece} priority={i===0}/>
               <span className={css.tag}>{i===0?'Your piece':roleNames[piece.role]}</span>
             </Link>
             {i>0&&<button type="button" aria-label={'Swap '+plan.slots[i-1].label} onClick={()=>setEdit(i-1)}><ChangeIcon/></button>}
@@ -146,7 +146,7 @@ export default function LookBoard({data,initial,available=[],studio=false}:{stud
           {link&&<input aria-label="Look link" readOnly value={link} onFocus={e=>e.currentTarget.select()} className={css.copy}/>}
           <div className={css.feedback} role="status">{message}{undo&&<button onClick={()=>update(undo,'Restored the previous combination.',true)}>Undo</button>}</div>
           {!data.restored&&<p>Some saved items are no longer available together. Showing current alternatives.</p>}
-        </>:<p className={css.note}>No matching pieces in this market yet. Try a different starting piece below.</p>}
+        </>:<><p className={css.note}>{plan.note}</p><p className={css.note}>No matching pieces for this occasion in this market. Try a different starting piece below.</p></>}
         <div className={css.line}><h2>Shop the pieces</h2><Link href="/saved#saved-looks">Saved looks ↗</Link></div>
         <ol className={css.list}>
           {all.map((p,i)=><li key={p.slug}>

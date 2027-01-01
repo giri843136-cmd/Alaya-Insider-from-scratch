@@ -91,7 +91,7 @@ describe('the click that must be counted', () => {
 describe('following a link to its answer', () => {
   const ok = () => new Response('<html>ok</html>', { status: 200, headers: { 'content-type': 'text/html' } });
 
-  it('resolves a shortener through Admitad to the supplier and reports every hop', async () => {
+  it('resolves a shortener to a plain merchant without calling the Admitad redirect', async () => {
     const calls: string[] = [];
     const check = await checkAffiliateUrl('https://bit.ly/abc', {
       fetchImpl: async (url: string) => {
@@ -99,16 +99,46 @@ describe('following a link to its answer', () => {
         if (url.startsWith('https://bit.ly/abc')) {
           return new Response('', { status: 302, headers: { location: ADMITAD } });
         }
-        if (url.includes('rzekl.com')) {
-          return new Response('', { status: 302, headers: { location: 'https://www.chicme.com/products/x' } });
-        }
+        if (url.includes('rzekl.com')) throw new Error('Never send a publisher click');
         return ok();
       },
     });
-    expect(calls).toHaveLength(3);
+    expect(calls).toEqual(['https://bit.ly/abc', 'https://www.chicme.com/products/womens-one-shoulder-sequin-jumpsuit']);
     expect(check.reachable).toBe(true);
-    expect(check.hops).toBe(3);
-    expect(check.finalUrl).toBe('https://www.chicme.com/products/x');
+    expect(check.hops).toBe(2);
+    expect(check.finalUrl).toBe('https://www.chicme.com/products/womens-one-shoulder-sequin-jumpsuit');
+    expect(check.network).toBe('admitad');
+  });
+
+  it('probes only the decoded merchant for a direct Admitad link', async () => {
+    const calls: string[] = [];
+    const check = await checkAffiliateUrl(ADMITAD, { fetchImpl: async (u) => { calls.push(u); return ok(); } });
+    expect(calls).toEqual(['https://www.chicme.com/products/womens-one-shoulder-sequin-jumpsuit']);
+    expect(check.reachable).toBe(true);
+  });
+
+  it('never probes ALAYA redirect, Amazon, unknown network or a nested tracking destination', async () => {
+    const fetchImpl = jest.fn(async () => ok());
+    const nested = ADMITAD.replace(/ulp=.*/, 'ulp=' + encodeURIComponent('https://alayainsider.com/go/item'));
+    for (const raw of ['https://alayainsider.com/go/item', 'https://www.amazon.in/dp/B012345678?tag=test',
+      'https://www.awin1.com/cread.php?awinmid=1', nested]) {
+      expect((await checkAffiliateUrl(raw, {fetchImpl})).reachable).toBe(false);
+    }
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it('stops a merchant redirect before tracking, own-site, or a different merchant', async () => {
+    for (const dest of [ADMITAD, 'https://alayainsider.com/go/item', 'https://www.ajio.com/shoe/p/1']) {
+      const fetchImpl = jest.fn(async () => new Response('', {status:302, headers:{location:dest}}));
+      expect((await checkAffiliateUrl(ADMITAD, {fetchImpl})).reachable).toBe(false);
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('flags search/storefront Amazon links and duplicate Associates tags', () => {
+    expect(inspectAffiliateUrl('https://www.amazon.in/s?k=shirt&tag=foo').destinationOk).toBe(false);
+    expect(inspectAffiliateUrl('https://www.amazon.in/dp/B012345678?tag=foo&tag=bar').tracked).toBe(false);
+    expect(inspectAffiliateUrl('https://www.amazon.in/dp/B012345678?tag=foo')).toMatchObject({destinationOk:true, tracked:true});
   });
 
   it('reports the destination\u2019s own refusal', async () => {

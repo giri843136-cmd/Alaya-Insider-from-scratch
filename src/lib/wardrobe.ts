@@ -32,9 +32,10 @@ const rules:[Role,RegExp][]=[
   ['top',/\b(tops?|blouses?|tunics?|camisoles?|sweaters?|sweatshirts?|hoodies?|pullovers?)\b/],
   ['jeans',/\bjeans\b/],
   ['trousers',/\b(trousers?|pants?|shorts?|chinos?|palazzos?|trackpants?|sweatpants?|leggings?|tights)\b/],
+  ['watch',/\b(watches|watch|smartwatch)\b/],
   ['earrings',/\b(earrings?|jhumk[ai]s?|studs?|hoops?)\b/],
-  ['pendant',/\b(necklaces?|pendants?|chokers?|neck chains?|mangalsutras?)\b/],
   ['bracelet',/\b(bangles?|bracelets?)\b/],
+  ['pendant',/\b(necklaces?|pendants?|chokers?|neck chains?|mangalsutras?)\b/],
   ['socks',/\bsocks?\b/],
   ['clutch',/\b(clutches|clutch|potli)\b/],
   ['bag',/\b(handbags?|totes?|satchels?|sling bags?|shoulder bags?|crossbody bags?|purses?|backpacks?|hobo bags?|bucket bags?)\b/],
@@ -45,7 +46,6 @@ const rules:[Role,RegExp][]=[
   ['loafer',/\b(loafers?|moccasins?|brogues?|oxfords|derbies|formal shoes?)\b/],
   ['sandal',/\bsandals?|sandels?|flip flops?|sliders?|slides?\b/],
   ['shades',/\bsunglasses\b/],
-  ['watch',/\b(watches|watch|smartwatch)\b/],
   ['belt',/\bbelts?\b/],
 ];
 export const shoes:Role[]=['trainer','heel','jutti','flat','sandal','loafer'];
@@ -59,7 +59,13 @@ export function describe(name:string,category='',sub=''):Description|null{
   const text=name.toLowerCase().replace(/['’]/g,'').replace(/[^a-z0-9]+/g,' ').trim();
   const group=(category+' '+sub).toLowerCase().replace(/['’]/g,'');
   if(!text || /\b(kids?|boys?|girls?|baby|babies|infants?|children|childrens|junior|toddler|teens?|dolls?|puppy|dog|costume|school uniform)\b/.test(text+' '+group))return null;
-  if(/\b(footballs?|cricket|football shoes|racket|cycling|goalkeeper|underwear|lingerie|sleepwear|nightwear|nightdress|bra|briefs|boxers?|shapewear|innerwear|gym|yoga|track pants|joggers|training|pyjama set|scrubs|petticoat|blouse piece only|saree cover|dress material|dress fabric|dress shoes|dress shirt|watch strap|watch band|watch box|watch case|watch covers?|jewellery box|jewelry box|storage|organiser|organizer|gift card|face wash|bath towel)\b/.test(text))return null;
+  if(/\b(footballs?|cricket|football shoes|racket|cycling|goalkeeper|underwear|lingerie|sleepwear|nightwear|nightdress|night dresses?|night gowns?|nightgowns?|nighty|nighties|nightie|bra|briefs|boxers?|shapewear|innerwear|gym|yoga|track pants|joggers|training|pyjama set|scrubs|petticoat|blouse piece only|saree cover|dress material|dress fabric|dress shoes|dress shirt|watch strap|watch band|watch box|watch case|watch covers?|jewellery box|jewelry box|storage|organiser|organizer|gift card|face wash|bath towel)\b/.test(text))return null;
+  // Ankle jewellery and coordinated multi-piece sets cannot truthfully fill a
+  // single necklace, bracelet or earring slot. A watch with a bracelet band
+  // is a watch; a mangalsutra bracelet is wristwear, not a necklace.
+  if(/\b(?:anklets?|ankle (?:chains?|bracelets?)|toe rings?|foot jewell?ery)\b/.test(text))return null;
+  const jewelKinds=[/\b(?:earrings?|jhumk[ai]s?)\b/,/\b(?:necklaces?|pendants?|chokers?|neck chains?|mangalsutras?)\b/,/\b(?:bracelets?|bangles?)\b/];
+  if(/\b(?:sets?|combos?|bundles?)\b/.test(text)&&jewelKinds.filter(r=>r.test(text)).length>1)return null;
   if(/\bunstitched\b/.test(text)&&!(/\b(saree|sari)\b.*\bunstitched blouse/.test(text)))return null;
   const gender=(s:string):Audience=>/\bunisex\b/.test(s)?'any':/\b(womens?|ladies|woman|female)\b/.test(s)?'women':/\b(mens?|man|male)\b/.test(s)?'men':'any';
   const primary=gender(text),secondary=gender(group);
@@ -69,7 +75,7 @@ export function describe(name:string,category='',sub=''):Description|null{
   const jewellery=/jewell?ery|watches/.test(group);
   const bags=/handbags|leather goods/.test(group);
   const clothes=/wardrobe|clothing|denim, trousers|dresses &/.test(group);
-  const chain=/\bchains?\b/.test(text) && !/\b(key|wallet|handbag|anklet|ankle|waist|bag|extension|watch|strap|belt|sunglasses)\b/.test(text) &&
+  const chain=/\bchains?\b/.test(text) && !/\b(key|wallet|handbag|anklets?|ankle|waist|bag|extension|watch|strap|belt|sunglasses)\b/.test(text) &&
     (jewellery||/\b(gold|silver|plated|neck|jewellery|jewelry)\b/.test(text));
   const role=rules.find(([r,pattern])=>pattern.test(text) && (!footwear||shoes.includes(r)||r==='socks') &&
     (!jewellery||['watch','bracelet','pendant','earrings'].includes(r)) &&

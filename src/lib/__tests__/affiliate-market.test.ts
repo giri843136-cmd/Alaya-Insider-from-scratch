@@ -36,7 +36,7 @@ jest.mock('@/lib/auth', () => ({getAuthUser: async () => ({permissions:{products
 jest.mock('@/lib/init', () => ({ensureDbReady: jest.fn()}));
 jest.mock('@/lib/db', () => ({getDb: jest.fn()}));
 
-test('published scan advances by slug, skips disabled slots and flags missing primary destinations', async () => {
+test('published scan advances by slug, skips disabled slots and counts products with no enabled stored destination separately', async () => {
   const {POST} = await import('@/app/api/admin/products/link-health/route');
   const {getDb} = await import('@/lib/db');
   const all = jest.fn().mockReturnValueOnce(Array.from({length:1000},(_,i) => ({
@@ -47,7 +47,7 @@ test('published scan advances by slug, skips disabled slots and flags missing pr
   const scan = async (after:string) => (await POST({json:async()=>({published:true,after})} as never)).json();
   const first=await scan('');
   expect(first).toMatchObject({next:'p0999',summary:{products:1000,ok:1000,review:0},results:[]});
-  expect(await scan(first.next)).toMatchObject({next:null,summary:{products:1,review:1}});
+  expect(await scan(first.next)).toMatchObject({next:null,summary:{products:1,checked:0,review:0,withoutDestination:1}});
   expect(all).toHaveBeenLastCalledWith('p0999');
 });
 

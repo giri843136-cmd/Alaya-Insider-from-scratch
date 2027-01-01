@@ -71,8 +71,18 @@ function catalogue(db:Database.Database){
 function publicItem({slug,name,image,role,shade}:Item):Piece{return {slug,name,image,role,shade};}
 function casual(m:Occasion){return m==='Everyday';}
 type Part=[string,Role[]];
+// Technical running/training shoes are not interchangeable with ordinary
+// casual sneakers. Offer a casual streetwear edit, not a dress-code or exercise
+// performance claim when no fitted garments or dress-code evidence exists.
+function athleticAnchor(a:Item){
+  return a.role==='trainer'&&/\b(?:running|walking|training|gym|sports|athletic)\b/i.test(a.name);
+}
 function recipe(a:Item,audience:Audience,mode:Occasion):Part[]{
   const roles:Part[]=[], r=a.role, men=audience==='men';
+  if(athleticAnchor(a)){
+    if(mode!=='Everyday')return [];
+    return [['Top',['tee','top','shirt']],['Bottoms',['jeans','trousers']],['Socks',['socks']],['Bag',['bag']],['Eyewear',['shades']]];
+  }
   // Formality comes from the anchor itself: a blazer, suit, gown or heels
   // never get sneakers and a printed tee, whatever occasion was picked.
   const formal=['layer','dress','sari','ethnic','heel','loafer'].includes(r)||/\b(blazer|suit|gown|formal|tailored)\b/i.test(a.name);
@@ -137,6 +147,10 @@ function compatible(a:Item,b:Item,who:Audience,market:number){
     (b.audience==='any'||b.audience===who) && (b.audience!=='any'||!clothing.includes(b.role)||b.role==='tee'||/unisex/i.test(b.name));
 }
 function noteFor(a:Item,mode:Occasion){
+  if(athleticAnchor(a)){
+    if(mode!=='Everyday')return 'Running and athletic shoes have a specific intended use. We have not verified that this footwear suits this occasion; try the Everyday edit or choose another starting piece.';
+    return 'Style athletic footwear with casual separates and socks. This is a streetwear idea, not verified workout clothing or footwear compatibility; check the retailer for size, material and intended activity.';
+  }
   const first = !a.plain ? 'Let the pattern lead. Keep the other large pieces quiet.' :
    a.shade ? 'Use '+a.shade+' as the starting colour. Repeat one accent in two small details.' :
    'Start with the proportions of your first piece and repeat one colour in the accessories.';
