@@ -1,3 +1,4 @@
+import {previewRecycle,recycleChunk} from '../photo-recycle';
 import Database from 'better-sqlite3';
 import {createHash} from 'node:crypto';
 import {makePhotoEvidenceRow} from '../supplier-photo-evidence-snapshot';
@@ -140,3 +141,24 @@ test('rejects hold manifest for a different operation and refuses missing audit 
  expect(()=>heldPhotoRestoreSnapshot(db,hold,[product])).toThrow(/ambiguous/);db.close();
 });
 
+
+test('recycle only unchanged held conflicts, roll back failed receipts and reject replays',()=>{
+ const {db,hold}=holdFixture();
+ db.exec('CREATE TABLE product_deletions(slug TEXT PRIMARY KEY,deleted_at TEXT,deleted_by TEXT)');
+ const p=previewRecycle(db,hold,user,secret);
+ expect(p.count).toBe(1);
+ const move=(save=jest.fn())=>recycleChunk(db,hold,user,secret,0,p.chunks[0].token,save);
+ expect(()=>move(jest.fn(()=>{throw Error('disk');}))).toThrow('disk');
+ expect(previewRecycle(db,hold,user,secret)).toEqual(p);
+ expect(()=>recycleChunk(db,hold,'other',secret,0,p.chunks[0].token,jest.fn())).toThrow();
+ expect(move().count).toBe(1);
+ expect(db.prepare('SELECT status FROM products').get()).toEqual({status:'archived'});
+ expect(db.prepare('SELECT COUNT(*) AS n FROM product_deletions').get()).toEqual({n:1});
+ expect(()=>move()).toThrow();db.close();
+});
+test('skip edited, repaired, released and gallery-resolved drafts',()=>{
+ for(const update of ["updated_at='changed'","primary_image='/api/uploads/photo.jpg'","status='published'","gallery_images='[\"/api/uploads/photo.jpg\"]'"]){
+  const {db,hold}=holdFixture();db.exec('UPDATE products SET '+update);
+  expect(previewRecycle(db,hold,user,secret).count).toBe(0);db.close();
+ }
+});
