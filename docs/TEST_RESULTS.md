@@ -8,6 +8,10 @@ Base 0a1aab2. Retention cases cover unset and invalid settings, newest-first sel
 
 Base 0a1aab2. 14 backup and snapshot suites passed, 160 tests, including gunzip and checksum of the uploaded snapshot. TypeScript and changed-file lint clean. No live upload was run.
 
+## 2027-01-02 · vCommission product sub-ID
+
+Base 0a1aab2. TypeScript and full lint clean. 193 focused tests passed. Full Jest: 3,931 passed, 141 skipped, 2 failed in committed-identity.guard because the identity had not yet been baked for the new tree.
+
 
 ## 2026-12-26 · Catalogue photo matching
 

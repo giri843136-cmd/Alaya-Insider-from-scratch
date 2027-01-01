@@ -301,3 +301,7 @@ Read-only Hostinger listing: 67 uncompressed database copies, 37.6 GB, written b
 ### 2027-01-02 | Off-site snapshot compression on 0a1aab2
 
 Inventory of the private bucket (read-only): 36 backups, 4,637 MB, newest 2026-12-26T07:29Z. The newest holds about 112 MiB of compressed database and 302 MiB of uncompressed snapshot JSON. New uploads gzip the snapshot from disk instead of buffering and storing plain JSON. Database parts, verifier and existing backups are unchanged. This does not restore service by itself: the project is still over its storage and egress allowance, and old backups need an owner decision.
+
+### 2027-01-02 | vCommission product sub-ID on 0a1aab2
+
+Flagged and off by default. `withAffiliateTracking` appends `p1` (the GA4 `funnel_item_id`) to exact-shape vCommission links when the build sets `NEXT_PUBLIC_VCOMMISSION_SUBID=p1`. Unknown or signed formats stay as stored. Agent Markdown now uses the same helper, which also repairs a missing Amazon tag there. Commission import resolves the sub-ID. Offline dry run on 93 links stored in the repository: 0 changed with the flag off, 93 appended with the flag on, original text preserved in all. No database, catalogue or live change. The Facebook `cid` tag is untouched pending vCommission confirmation. See docs/VCOMMISSION-SUBID.md.
