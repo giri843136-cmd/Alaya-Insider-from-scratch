@@ -15,7 +15,7 @@ beforeEach(()=>{
  CREATE TABLE categories(id TEXT,name TEXT,slug TEXT,parent_id TEXT);
  CREATE TABLE products(id TEXT,name TEXT,slug TEXT,brand_id TEXT,category_id TEXT,subcategory_id TEXT,status TEXT,deleted_at TEXT,global_market_scope TEXT DEFAULT 'worldwide');
  INSERT INTO brands VALUES('polo','U.S. Polo Assn.','us-polo-assn'),('acme','Acme','acme'),('rb','R&B','r-b'),('thomas','Thomas Scott','thomas-scott'),('navy','Navy','navy');
- INSERT INTO categories VALUES('root','Collectibles, Art & Handmade','collectibles-art-handmade',NULL),('parent','Handmade & Artisan Objects','handmade-artisan-objects','root'),('leaf','Handcrafted Home Accents','handcrafted-home-accents','parent'),('other','Other','other','root'),('wrong-leaf','Handcrafted Home Accents','handcrafted-home-accents','other'),('fashion','Fashion & Apparel','fashion',NULL),('mens','Men''s Wardrobe','men-s-wardrobe','fashion'),('mens-bottom','Denim, Trousers & Shorts','denim-trousers-shorts','mens'),('womens','Women''s Wardrobe','women-s-wardrobe','fashion'),('womens-bottom','Denim, Trousers & Skirts','denim-trousers-skirts','womens');
+ INSERT INTO categories VALUES('root','Collectibles, Art & Handmade','collectibles-art-handmade',NULL),('parent','Handmade & Artisan Objects','handmade-artisan-objects','root'),('leaf','Handcrafted Home Accents','handcrafted-home-accents','parent'),('other','Other','other','root'),('wrong-leaf','Handcrafted Home Accents','handcrafted-home-accents','other'),('fashion','Fashion & Apparel','fashion',NULL),('mens','Men''s Wardrobe','men-s-wardrobe','fashion'),('mens-bottom','Denim, Trousers & Shorts','denim-trousers-shorts','mens'),('womens','Women''s Wardrobe','women-s-wardrobe','fashion'),('womens-bottom','Denim, Trousers & Skirts','denim-trousers-skirts','womens'),('home','Home, Furniture & Kitchen','home-kitchen',NULL),('furniture','Furniture by Room','furniture-by-room','home'),('dining','Dining & Kitchen Furniture','dining-kitchen-furniture','furniture'),('travel','Luggage & Travel','travel',NULL),('bags','Travel Bags & Backpacks','travel-bags-backpacks','travel'),('duffel','Duffel & Weekender Bags','duffel-weekender-bags','bags'),('accessories','Travel Accessories & Comfort','travel-accessories-comfort','travel'),('passport','Travel Wallets & Document Holders','travel-wallets-document-holders','accessories'),('packing','Packing & Organisation','packing-organisation','travel'),('toiletry','Toiletry & Cosmetic Travel Cases','toiletry-cosmetic-travel-cases','packing');
  CREATE VIRTUAL TABLE product_search USING fts5(id UNINDEXED,name,brand,category,subcategory,tags);
  `);
  const add=db.prepare('INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status,deleted_at) VALUES(?,?,?,?,?,?,?,?)');
@@ -40,6 +40,29 @@ beforeEach(()=>{
  add.run('19',"Men's Chinos",'exact-name-conflict','acme','womens','womens-bottom','published',null);
  add.run('20','Acme Woman Navy Chinos','singular-opposite','acme','mens','mens-bottom','published',null);
  add.run('21','Acme Toddler Navy Chinos','toddler-chinos','acme','mens','mens-bottom','published',null);
+ const travelRows=[
+ ['Bianca Luxury Woven PVC Placemat for Dining Table Chocolate','bianca-placemat','furniture','dining'],
+ ['Durian Franceska Brown Beige Solid Wood 6 Seater Dining Table Set','durian-table','furniture','dining'],
+ ['Godrej Interio Franky Metal 4 Seater Dining Table','godrej-table','furniture','dining'],
+ ['Acme Dining Table with 4 Chairs','table-with-chairs','furniture','dining'],
+ ['Acme Dining Table Cover','table-cover','furniture','dining'],
+ ['Acme Dining Table Chair','table-chair','furniture','dining'],
+ ['Acme Table Runner for Dining Table','table-runner','furniture','dining'],
+ ['Harissons Turquoise Blue Large Duffel Holdall Bag','harissons-duffel','bags','duffel'],
+ ['Wildcraft Black Solid Duffle Bag','wildcraft-duffle','bags','duffel'],
+ ['Acme Duffle Bag Replacement Strap','duffle-strap','bags','duffel'],
+ ['Acme Weekend Travel Bag','weekender-only','bags','duffel'],
+ ['Kara Black Casual Leather Passport Wallet','kara-passport-wallet','accessories','passport'],
+ ['Sassora Black Printed Passport Holder','sassora-passport-holder','accessories','passport'],
+ ['Acme Leather Wallet','generic-wallet','accessories','passport'],
+ ['Acme Passport Holder Insert','passport-insert','accessories','passport'],
+ ['Sassora Tan Solid Toiletry Pouch','sassora-toiletry-pouch','packing','toiletry'],
+ ['Carriall Navy Blue Small Toiletry Bag','carriall-toiletry-bag','packing','toiletry'],
+ ['Acme Toiletry Case','toiletry-case','packing','toiletry'],
+ ['Acme Cosmetic Pouch','cosmetic-only-pouch','packing','toiletry'],
+ ['Acme Hook for Toiletry Bag','toiletry-hook','packing','toiletry'],
+ ];
+ travelRows.forEach(([name,slug,parent,leaf],i)=>add.run('travel-'+i,name,slug,'acme',parent,leaf,'published',null));
  db.exec("INSERT INTO product_search(rowid,id,name,brand,category,subcategory,tags) SELECT p.rowid,p.id,p.name,b.name,'','','' FROM products p JOIN brands b ON b.id=p.brand_id");
 });
 afterEach(()=>db.close());
@@ -117,4 +140,43 @@ test('whole-catalogue FTS and suggestion rail do not require the gender word in 
  const catalog:SuggestCatalog={products,categories:[],brands:[],collections:[],articles:[]};
  const hits=buildSuggestions(catalog,"men's chinos").suggestions.filter(s=>s.type==='product').map(s=>s.href);
  expect(hits).toContain('/product/rb-chinos');expect(hits).toContain('/product/thomas-chinos');expect(hits).not.toContain('/product/misfiled-women');
+});
+
+test('dining table shelf preserves true furniture and explicit accessory searches without admitting compatibility mentions',()=>{
+ const expected=['durian-table','godrej-table','table-with-chairs'];
+ expect(sqlHits(productTypeFilter('dining table'))).toEqual(expected);
+ expect(sqlHits(productTypeFilter('table dining',true))).toEqual(expected);
+ expect(sqlHits(productTypeFilter('dining table placemat'))).toEqual(['bianca-placemat']);
+ expect(sqlHits(productTypeFilter('dining table cover'))).toEqual(['table-cover']);
+ expect(productTypeMatchesName('dining table','Bianca Luxury Woven PVC Placemat for Dining Table Chocolate','Bianca',false,'dining table','Dining & Kitchen Furniture')).toBe(false);
+});
+test('travel aliases are exact product classes, never whole nearby categories',()=>{
+ for(const q of ['duffel bag','duffle bag']){
+  expect(sqlHits(productTypeFilter(q))).toEqual(['harissons-duffel','wildcraft-duffle']);
+ }
+ for(const q of ['passport holder','passport wallet']){
+  expect(sqlHits(productTypeFilter(q))).toEqual(['kara-passport-wallet','sassora-passport-holder']);
+ }
+ for(const q of ['toiletry bag','toiletry pouch','toiletry case']){
+  expect(sqlHits(productTypeFilter(q))).toEqual(['carriall-toiletry-bag','sassora-toiletry-pouch','toiletry-case']);
+ }
+ expect(productTypeMatchesName('passport holder','Acme Leather Wallet','Acme',false,'passport holder','Travel Wallets & Document Holders')).toBe(false);
+ expect(productTypeMatchesName('toiletry bag','Acme Cosmetic Pouch','Acme',false,'toiletry bag','Toiletry & Cosmetic Travel Cases')).toBe(false);
+});
+test('whole-catalogue FTS and local suggestion rail share travel aliases and dining exclusions',()=>{
+ const cases:[string,string[],string[]][]=[
+  ['dining table',['durian-table','godrej-table','table-with-chairs'],['bianca-placemat','table-cover','table-chair']],
+  ['duffel bag',['harissons-duffel','wildcraft-duffle'],['duffle-strap','weekender-only']],
+  ['duffle bag',['harissons-duffel','wildcraft-duffle'],['duffle-strap']],
+  ['passport holder',['kara-passport-wallet','sassora-passport-holder'],['generic-wallet','passport-insert']],
+  ['toiletry bag',['sassora-toiletry-pouch','carriall-toiletry-bag','toiletry-case'],['cosmetic-only-pouch','toiletry-hook']],
+ ];
+ for(const [query,good,bad] of cases){
+  const products=searchPublishedProducts(dbFor(),query,20,undefined,false);
+  const slugs=products.map(p=>p.slug);expect(slugs).toEqual(expect.arrayContaining(good));
+  for(const slug of bad)expect(slugs).not.toContain(slug);
+  const suggestions=buildSuggestions({products,categories:[],brands:[],collections:[],articles:[]},query).suggestions.filter(x=>x.type==='product').map(x=>x.href);
+  for(const slug of good)expect(suggestions).toContain('/product/'+slug);
+  for(const slug of bad)expect(suggestions).not.toContain('/product/'+slug);
+ }
 });

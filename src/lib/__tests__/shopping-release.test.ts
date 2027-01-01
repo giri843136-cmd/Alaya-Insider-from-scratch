@@ -112,3 +112,31 @@ test('full product grid shares exact chino gender, navy and category scope predi
  expect(navy.products.map(p=>p.slug)).toEqual(expect.arrayContaining(['rb-chino','women-chino']));
  expect(navy.products.some(p=>p.slug==='navy-beige'||p.slug==='navy-jeans')).toBe(false);
 });
+
+test('full grid respects exact dining furniture and travel product classes, not broad category membership',async()=>{
+ db.exec(`INSERT INTO categories VALUES('home','Home, Furniture & Kitchen','home-kitchen',NULL,10),('furniture','Furniture by Room','furniture-by-room','home',11),('dining','Dining & Kitchen Furniture','dining-kitchen-furniture','furniture',12),('travel','Luggage & Travel','travel',NULL,13),('bags','Travel Bags & Backpacks','travel-bags-backpacks','travel',14),('duffel','Duffel & Weekender Bags','duffel-weekender-bags','bags',15),('acc','Travel Accessories & Comfort','travel-accessories-comfort','travel',16),('docs','Travel Wallets & Document Holders','travel-wallets-document-holders','acc',17),('packing','Packing & Organisation','packing-organisation','travel',18),('toiletry','Toiletry & Cosmetic Travel Cases','toiletry-cosmetic-travel-cases','packing',19);
+ INSERT INTO products(id,name,slug,category_id,subcategory_id,status,created_at) VALUES
+ ('placemat','Bianca Luxury Woven PVC Placemat for Dining Table Chocolate','grid-placemat','furniture','dining','published',500),
+ ('table','Durian Franceska Dining Table Set','grid-table','furniture','dining','published',501),
+ ('duffel','Harissons Duffel Holdall Bag','grid-duffel','bags','duffel','published',502),
+ ('duffle','Wildcraft Duffle Bag','grid-duffle','bags','duffel','published',503),
+ ('strap','Replacement Strap for Duffle Bag','grid-strap','bags','duffel','published',504),
+ ('wallet','Kara Black Casual Leather Passport Wallet','grid-passport-wallet','acc','docs','published',505),
+ ('holder','Sassora Passport Holder','grid-passport-holder','acc','docs','published',506),
+ ('generic-wallet','Generic Leather Wallet','grid-generic-wallet','acc','docs','published',507),
+ ('pouch','Sassora Tan Solid Toiletry Pouch','grid-toiletry-pouch','packing','toiletry','published',508),
+ ('bag','Carriall Toiletry Bag','grid-toiletry-bag','packing','toiletry','published',509),
+ ('cosmetic','Cosmetic Pouch','grid-cosmetic-pouch','packing','toiletry','published',510)`);
+ const cases:[string,string[],string[]][]=[
+ ['dining table',['grid-table'],['grid-placemat']],
+ ['duffel bag',['grid-duffel','grid-duffle'],['grid-strap']],
+ ['duffle bag',['grid-duffel','grid-duffle'],['grid-strap']],
+ ['passport holder',['grid-passport-wallet','grid-passport-holder'],['grid-generic-wallet']],
+ ['toiletry bag',['grid-toiletry-pouch','grid-toiletry-bag'],['grid-cosmetic-pouch']],
+ ];
+ for(const [search,good,bad] of cases){
+  const result=await getProductsPageData({search,country:'IN',sort:'relevance'});
+  expect(result.products.map(p=>p.slug)).toEqual(expect.arrayContaining(good));
+  expect(result.products.some(p=>bad.includes(p.slug))).toBe(false);
+ }
+});

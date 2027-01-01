@@ -47,8 +47,12 @@ const TYPES: readonly (readonly string[])[] = [
   ['cap', 'caps'], ['hat', 'hats'], ['jacket', 'jackets'], ['coat', 'coats'],
   ['blouse', 'blouses'], ['handbag', 'handbags'], ['backpack', 'backpacks'], ['shoe', 'shoes'],
   ['slipper', 'slippers'], ['legging', 'leggings'], ['wallet', 'wallets'], ['belt', 'belts'],
+  ['duffel bag','duffel bags','duffle bag','duffle bags','duffel holdall bag','duffle holdall bag','duffel','duffle'],
+  ['passport holder','passport holders','passport wallet','passport wallets'],
+  ['toiletry bag','toiletry bags','toiletry pouch','toiletry pouches','toiletry case','toiletry cases'],
   ['bag', 'bags'], ['sleeve', 'sleeves'], ['case', 'cases'], ['stand', 'stands'], ['jersey', 'jerseys'],
-  ['tote','totes'], ['towel','towels'], ['desk','desks'], ['table','tables'], ['trolley','trolleys'],
+  ['tote','totes'], ['towel','towels'], ['desk','desks'],
+  ['dining table','dining tables','table dining','tables dining'], ['placemat','placemats','place mat','place mats'], ['table runner','table runners','dining table runner','dining table runners'], ['tablecloth','tablecloths','table cloth','table cloths'], ['table','tables'], ['trolley','trolleys'],
   ['laptop', 'laptops'], ['charger', 'chargers'], ['mixer', 'mixers'], ['grinder', 'grinders'],
   ['blender', 'blenders'], ['fryer', 'fryers'], ['accessory', 'accessories'],
   ['football', 'footballs', 'soccer'], ['ball', 'balls'], ['jar', 'jars'], ['liner', 'liners'], ['rack', 'racks'], ['tray', 'trays'],
@@ -123,6 +127,13 @@ const device = (extra = '', categoryNames: string[] = []): TypeRule => ({
   excluded: extra ? [...DEVICE_ADDONS, ...extra.split(' ')] : DEVICE_ADDONS, categoryNames,
 });
 const TYPE_RULES: Record<string, TypeRule> = {
+  // The literal item noun is required. Category labels are deliberately NOT
+  // admitted as alternative product evidence: each of these shelves also
+  // contains other product classes and compatibility accessories.
+  'dining table': {excluded:['placemat','placemats','place mat','place mats','table mat','table mats','tablecloth','tablecloths','table cloth','table cloths','table linen','table linens','runner','runners','table runner','table runners','table cover','table covers','dining table cover','dining table covers','cover for','for dining table','for dining tables','table protector','table protectors','napkin','napkins','coaster','coasters','dining table chair','dining table chairs','chair cover','chair covers','dinnerware','tableware'],categoryNames:[]},
+  'duffel bag': {excluded:['duffel bag cover','duffle bag cover','duffel cover','duffle cover','duffel bag strap','duffle bag strap','replacement strap','bag cover','bag covers','for duffel','for duffle','duffel bag insert','duffle bag insert'],categoryNames:[],titleEvidence:['bag','bags','holdall','holdalls']},
+  'passport holder': {excluded:['passport holder strap','passport holder insert','passport wallet insert','passport wallet cover','passport holder cover','for passport holder','for passport holders','for passport wallet','passport holder keychain','passport holder replacement'],categoryNames:[]},
+  'toiletry bag': {excluded:['toiletry bag insert','toiletry pouch insert','toiletry case insert','toiletry bag hook','toiletry pouch hook','toiletry bag strap','toiletry bag cover','replacement strap','for toiletry bag','for toiletry pouch','for toiletry case','refill','refills'],categoryNames:[]},
   sofa: {excluded: ['cover','covers','cushion','cushions','slipcover','slipcovers','throw','throws','blanket','blankets','protector','protectors'], categoryNames: ['sofas','sofa sets','sofa beds','sectional sofas','couches']},
   'dog food': {excluded: ['bowl','bowls','container','containers','dispenser','dispensers','scoop','scoops','mat','mats','toy','toys','shirt','shirts','top','tops','bag','bags'], categoryNames: ['dog food','dry dog food','wet dog food','puppy food']},
   'cat food': {excluded: ['bowl','bowls','container','containers','dispenser','dispensers','scoop','scoops','mat','mats','toy','toys','shirt','shirts','top','tops','bag','bags'], categoryNames: ['cat food','dry cat food','wet cat food','kitten food']},

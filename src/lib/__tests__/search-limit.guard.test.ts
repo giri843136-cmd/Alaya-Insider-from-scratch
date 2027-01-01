@@ -142,3 +142,31 @@ test('real search route finds exact source chinos by explicit adult gender and c
  expect(navy.products.map((p:{slug:string})=>p.slug)).toEqual(expect.arrayContaining(['rb-navy-chinos','thomas-navy-chinos']));
  expect(navy.products.some((p:{slug:string})=>p.slug==='navy-brand-beige')).toBe(false);
 });
+
+test('real search handles exact dining table, duffel spelling and passport/toiletry product aliases',async()=>{
+ db.exec(`INSERT INTO categories VALUES(301,'Home, Furniture & Kitchen','home-kitchen',NULL),(302,'Furniture by Room','furniture-by-room',301),(303,'Dining & Kitchen Furniture','dining-kitchen-furniture',302),(304,'Luggage & Travel','travel',NULL),(305,'Travel Bags & Backpacks','travel-bags-backpacks',304),(306,'Duffel & Weekender Bags','duffel-weekender-bags',305),(307,'Travel Accessories & Comfort','travel-accessories-comfort',304),(308,'Travel Wallets & Document Holders','travel-wallets-document-holders',307),(309,'Packing & Organisation','packing-organisation',304),(310,'Toiletry & Cosmetic Travel Cases','toiletry-cosmetic-travel-cases',309);
+ INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status) VALUES
+ (301,'Bianca Luxury Woven PVC Placemat for Dining Table Chocolate','live-bianca-placemat',3,302,303,'published'),
+ (302,'Durian Franceska Brown Beige Solid Wood 6 Seater Dining Table Set','live-durian-table',3,302,303,'published'),
+ (303,'Harissons Turquoise Blue Large Duffel Holdall Bag','live-harissons-duffel',3,305,306,'published'),
+ (304,'Wildcraft Black Solid Duffle Bag','live-wildcraft-duffle',3,305,306,'published'),
+ (305,'Replacement Strap for Duffle Bag','live-duffle-strap',3,305,306,'published'),
+ (306,'Kara Black Casual Leather Passport Wallet','live-kara-wallet',3,307,308,'published'),
+ (307,'Sassora Black Printed Passport Holder','live-sassora-holder',3,307,308,'published'),
+ (308,'Generic Leather Wallet','live-generic-wallet',3,307,308,'published'),
+ (309,'Sassora Tan Solid Toiletry Pouch','live-sassora-pouch',3,309,310,'published'),
+ (310,'Carriall Navy Blue Small Toiletry Bag','live-carriall-bag',3,309,310,'published'),
+ (311,'Acme Cosmetic Pouch','live-cosmetic-only',3,309,310,'published')`);
+ const cases:[string,string[],string[]][]=[
+ ['dining+table',['live-durian-table'],['live-bianca-placemat']],
+ ['duffel+bag',['live-harissons-duffel','live-wildcraft-duffle'],['live-duffle-strap']],
+ ['duffle+bag',['live-harissons-duffel','live-wildcraft-duffle'],['live-duffle-strap']],
+ ['passport+holder',['live-kara-wallet','live-sassora-holder'],['live-generic-wallet']],
+ ['toiletry+bag',['live-sassora-pouch','live-carriall-bag'],['live-cosmetic-only']],
+ ];
+ for(const [q,good,bad] of cases){
+  const response=await call('q='+q);expect(response.status).toBe(200);const body=await response.json();
+  expect(body.products.map((p:{slug:string})=>p.slug)).toEqual(expect.arrayContaining(good));
+  expect(body.products.some((p:{slug:string})=>bad.includes(p.slug))).toBe(false);expect(body.fuzzy).toBe(false);
+ }
+});
