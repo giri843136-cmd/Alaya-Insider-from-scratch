@@ -1,3 +1,4 @@
+import { purchaseChecks, retailerEvidence } from '@/lib/purchase-checks';
 import {buyingNoteForQuery} from '@/lib/buying-notes';
 import { recommendationAudience, recommendationClass, sameRecommendationAudience } from '@/lib/recommendation-relevance';
 import { productTypeFilter, SEARCH_PHOTO_ORDER } from '@/lib/product-search-relevance';
@@ -191,34 +192,25 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
   const data = await getProduct(slug);
   if (!data) notFound();
   const { product, related, geo } = data;
-  void geo;
+
   const availability = String((product as any).availability || '');
   const soldOut = availability === 'out_of_stock';
-  const inStock = availability === 'in_stock';
-  /**
-   * PRICE DROP (owner, 2026-12-10: "if any price is dropped it should try to
-   * promote").
-   *
-   * This site publishes NO prices — that is a policy, not an oversight
-   * (`src/lib/public-product.ts`, DestinationSelector's notice, the curation
-   * policy). A number printed here would be stale within the hour and would make
-   * the storefront a worse price check than the shop it links to.
-   *
-   * A drop can still be promoted without quoting it: `previous_price` is only
-   * ever set by the sync to the price WE RECORDED, so `previous_price >
-   * current_price` is a fact about this listing's own history, not a marketing
-   * claim and not the retailer's inflated MRP. The reader gets "recently
-   * reduced, check today's price" — which is true, useful, and still sends them
-   * to the shop for the number.
-   */
+  // A price pair alone is not proof of a current offer. Require the latest
+  // successful check from the same source, without exposing ledger fields.
+  const evidence = !soldOut && !product.conflict && product.sync_source && [1,2].includes(shoppingMarkets(product))
+    ? retailerEvidence(getDb().prepare(`SELECT last_result,last_availability,checked_at,changed_at,
+      last_price,previous_price,currency FROM product_market_sync WHERE product_id=? AND source=?`)
+      .get(product.id,product.sync_source) as Parameters<typeof retailerEvidence>[0],product)
+    : null;
+  const inStock = availability === 'in_stock' && evidence;
   const styleable=fashionGroup(product.category_name) && !soldOut && !product.conflict && product.primary_image && validSlug(product.slug) &&
     shoppingMarkets(product)>0 &&
     describe(product.name,product.category_name||'',product.subcategory_name||'');
   const fitNote=buyingNoteForQuery(product.name);
-  const extras=soldOut || product.conflict || styleable ? null : complements(product);
-  const priceDropped = Number(product.current_price) > 0
-    && Number(product.previous_price) > 0
-    && Number(product.previous_price) > Number(product.current_price);
+  const canPair = !soldOut && !product.conflict && !fashionGroup(product.category_name);
+  const checks = canPair ? purchaseChecks(product.name) : null;
+  const extras = canPair ? complements(product, getDb(), geo.store==='in'?1:2) : null;
+  const priceDropped = inStock && evidence?.reduced;
   // UNIT R: the visible strings pass the SAME shared display gate as the head
   // (one decision for every emitted product description). An emptied field
   // renders nothing — the unspecified state, exactly as the article path does.
@@ -291,8 +283,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
             <div className="mt-6 rounded-xl border border-line-strong bg-paper p-4" role="status">
               <p className="text-sm font-medium text-ink">Out of stock at the retailer</p>
               <p className="mt-1 text-sm text-ink-muted">
-                Our last check of the retailer showed this size sold out. Sizes come back — check the listing,
-                or browse the similar picks below.
+                The retailer last reported this item unavailable. Check the listing for restocks or other variants.
               </p>
             </div>
           )}
@@ -300,14 +291,13 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           {priceDropped && !soldOut && (
             <p className="mt-6 flex items-start gap-2 rounded-xl border border-line bg-paper px-4 py-3 text-[12.5px] leading-relaxed text-ink-muted">
               <span aria-hidden="true" className="mt-0.5 shrink-0 rounded-full bg-sage/15 px-2 py-0.5 text-[10px] font-semibold uppercase tracking-[0.1em] text-sage">Reduced</span>
-              <span>The price dropped at the retailer since we last checked. We don&apos;t print prices here because they move —
-                tap through for today&apos;s price.</span>
+              <span>The last verified price was lower than the previous one. Check today’s price at the retailer.</span>
             </p>
           )}
           {inStock && (
             <p className="mt-6 flex items-center gap-2 text-[12px] font-medium text-sage">
               <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full bg-sage" />
-              In stock at the retailer when we last checked
+              In stock when checked on <time dateTime={inStock.date}>{inStock.date}</time>
             </p>
           )}
 
@@ -367,9 +357,25 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
         </aside>
         <div className="product-notes min-w-0">
           {atelierFile('products',product.slug)&&<ProductModel slug={product.slug} title={product.name}/>}
+          {checks && (
+            <details className="group my-4 rounded-2xl border border-line bg-ivory px-4">
+              <summary className="flex min-h-14 cursor-pointer list-none items-center justify-between gap-3 py-3 text-base font-medium text-ink">
+                <span>Before you buy · {checks.topic}</span>
+                <span aria-hidden="true" className="text-xl group-open:hidden">+</span>
+                <span aria-hidden="true" className="hidden text-xl group-open:block">−</span>
+              </summary>
+              <ul className="divide-y divide-line pb-2">
+                {checks.items.map(item=><li key={item}>
+                  <label className="flex min-h-12 cursor-pointer gap-3 py-3 text-base leading-relaxed text-ink">
+                    <input type="checkbox" className="mt-1 size-5 shrink-0 accent-[#514031]"/>{item}
+                  </label>
+                </li>)}
+              </ul>
+            </details>
+          )}
           {fitNote&&<Link className="my-3 block py-3 text-sm underline" href={'/buying-guides/'+fitNote.slug}>{fitNote.title} Try the calculator →</Link>}
           {styleable && <Link prefetch={false} className="studio-entry build-look" href={'/looks?piece='+product.slug}>
-            <span>Build a 3D outfit with this piece</span><span aria-hidden="true">↗</span>
+            <span>Build an outfit with this piece</span><span aria-hidden="true">↗</span>
           </Link>}
           {!soldOut && !product.conflict && fitting(product.name,product.category_name||'',product.subcategory_name||'') && (
             <Link className="studio-entry" href={'/showroom?piece='+encodeURIComponent(product.slug)+'#showroom/fashion'} prefetch={false}>
@@ -528,7 +534,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
       {styleable && <OutfitPreview key={product.slug} slug={product.slug}/>}
       {extras && <div className="shop-window extras">
         <ProductRail title={extras.title} href="/collections" linkLabel="Collections" products={extras.products}/>
-        <p>Selected from the catalogue. Check colours, dimensions and compatibility before buying.</p>
+        <p>Suggested by product type. Check the exact model and dimensions with the retailer before buying.</p>
       </div>}
 
       {related.length > 0 && <ExploreTogether items={[product, ...related.slice(0, 4)].map((item: any) => ({ slug: item.slug, name: railLabel(item.name), brand: item.brand_name || undefined, image: item.primary_image || undefined }))} />}

@@ -229,3 +229,7 @@ See [release scope and checks](SHOPPING-QUALITY-DEC26.md).
 ## Insider Letter · 2026-12-31 · PR #489
 
 Node 22 isolated SQLite tests passed for opt-in, duplicate signup, expiration, concurrent welcome claims, weekly delivery, failed confirmation retry and unsubscribe. GitHub production build passed at 1d62815 before scheduler integration. No customer messages sent.
+
+## Product discovery · 2027-01-01 · base 752fadd
+
+37 targeted tests passed on Node 22. Type checking and targeted lint passed. Both live sitemap parts parsed with 58,291 distinct locations. This count does not measure indexing.

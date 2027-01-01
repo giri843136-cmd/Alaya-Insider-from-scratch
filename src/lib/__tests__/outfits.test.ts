@@ -166,3 +166,17 @@ test('bag searches include handbags and exclude baggy trousers',()=>{
     .run('brown-pants','Brown Baggy Trousers',2,'/images/example.webp');
   expect(findFashion(db,'bag brown').map(p=>p.slug)).toEqual(['second']);
 });
+
+test('speaker suggestions respect the selected market and exclude unrelated props',()=>{
+ db.exec(`CREATE TABLE brands(id,name);
+  ALTER TABLE products ADD COLUMN image_alt;
+  ALTER TABLE products ADD COLUMN brand_id;
+  INSERT INTO products(slug,name,primary_image) VALUES
+   ('lamp','Desk Lamp','/l.jpg'),('pack','Leather Backpack','/p.jpg'),('wire','Audio Cable','/a.jpg'),
+   ('stand','Speaker Stand','/s.jpg'),('duplicate','Speaker Stand','/b.jpg');
+  UPDATE products SET india_active=0,global_active=1,global_affiliate_url='https://shop.example/wire' WHERE slug='wire';`);
+ const both={name:'Portable Bluetooth Speaker',id:'speaker',india_active:1,india_affiliate_url:'https://shop.example/in',global_active:1,global_affiliate_url:'https://shop.example/global'};
+ expect(complements(both,db,1)?.products.map(p=>p.slug)).toEqual(['stand']);
+ expect(complements(both,db,2)?.products.map(p=>p.slug)).toEqual(['wire']);
+ expect(complements({...both,name:'Speaker Stand'},db,1)).toBeNull();
+});
