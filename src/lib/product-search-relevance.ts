@@ -38,7 +38,7 @@ const TYPES: readonly (readonly string[])[] = [
   ['sunscreen','sunscreens','sunblock'], ['shampoo','shampoos'], ['lipstick','lipsticks'],
   ['perfume','perfumes'], ['mascara','mascaras'], ['serum','serums'],
   ['earring','earrings'], ['necklace','necklaces'], ['bangle','bangles'], ['bracelet','bracelets'],
-  ['jean', 'jeans'], ['pant', 'pants', 'trouser', 'trousers'], ['sock', 'socks'],
+  ['jean', 'jeans'], ['chino','chinos','chino pant','chino pants','chino trouser','chino trousers','chinos pants','chinos trousers'], ['pant', 'pants', 'trouser', 'trousers'], ['sock', 'socks'],
   ['polo tshirt','polo tshirts','polo shirt','polo shirts','polo collar tshirt','polo collar tshirts','polo collar shirt','polo collar shirts','polo tee','polo tees'],
   ['tshirt','tshirts','tee','tees'], ['shirt', 'shirts'], ['saree', 'sarees', 'sari', 'saris'], ['kurta', 'kurtas', 'kurti', 'kurtis'],
   ['dress', 'dresses'], ['bikini', 'bikinis'], ['swimsuit', 'swimsuits', 'swimwear'],
@@ -144,6 +144,7 @@ const TYPE_RULES: Record<string, TypeRule> = {
   // A generic pants search describes the standalone garment, not a kurta
   // that includes it. Likewise a belt is not a bathrobe with a tie. Explicit
   // combined-piece queries are handled below and retain their full meaning.
+  chino: {excluded:['kurta','kurtas','kurti','kurtis','dupatta','saree','sari','dress','dresses','shirt','shirts','tshirt','tshirts','top','tops','blouse','blouses','suit set','shorts','short'],categoryNames:[]},
   pant: {excluded:['kurta','kurtas','kurti','kurtis','dupatta','dupatta set','saree','sari','dress','dresses','shirt','shirts','tshirt','tshirts','top','tops','blouse','blouses','suit set'],categoryNames:[]},
   belt: {excluded:['bathrobe','bathrobes','bath robe','bath robes','robe','robes','kurta','kurtas','dress','dresses','coat','coats','trench coat','shirt','shirts','skirt','skirts','belt loops','belt loop','pants','trousers'],categoryNames:[]},
   bangle: {excluded:['bangle box','bangle boxes','bangle holder','bangle holders','bangle stand','bangle stands','bangle organizer','bangle organiser'],categoryNames:[]},
@@ -308,6 +309,35 @@ export function productTypeModifierTerms(word: string): readonly string[] {
   return MODIFIERS.find((group) => group.includes(word)) ?? TYPES.find((group) => group.includes(word)) ?? [word];
 }
 
+/** Chino searches may use an exact, committed adult wardrobe leaf as gender evidence.
+ * Never infer a shopper's gender from a brand or from a generic bottoms category. */
+const CHINO_WARDROBES={
+  men:{leaf:'denim-trousers-shorts',parent:'men-s-wardrobe',name:'Denim, Trousers & Shorts'},
+  women:{leaf:'denim-trousers-skirts',parent:'women-s-wardrobe',name:'Denim, Trousers & Skirts'},
+} as const;
+const CHINO_GENDERS={men:['men','mens','male'],women:['women','womens','female']} as const;
+const YOUTH=['boy','boys','girl','girls','kid','kids','child','children','junior','juniors'];
+const COLOURS=new Set(['black','white','red','blue','green','pink','grey','gray','brown','beige','navy','purple','yellow','orange','maroon','cream','ivory','burgundy']);
+export function chinoAdultGender(word:string):'men'|'women'|null{
+  return (CHINO_GENDERS.men as readonly string[]).includes(word)?'men':(CHINO_GENDERS.women as readonly string[]).includes(word)?'women':null;
+}
+export type ChinoCategoryContext={categorySlug?:string|null;parentSlug?:string|null;departmentSlug?:string|null};
+function chinoShelf(gender:'men'|'women'):ProductTextFilter{
+  const w=CHINO_WARDROBES[gender];
+  return {sql:"EXISTS (SELECT 1 FROM categories chino_leaf JOIN categories chino_parent ON chino_leaf.parent_id=chino_parent.id JOIN categories chino_root ON chino_parent.parent_id=chino_root.id WHERE chino_leaf.id IN (p.category_id,p.subcategory_id) AND chino_leaf.slug=? AND chino_leaf.name=? AND chino_parent.slug=? AND chino_root.slug='fashion' AND chino_root.parent_id IS NULL)",params:[w.leaf,w.name,w.parent]};
+}
+function chinoGenderFilter(gender:'men'|'women'):ProductTextFilter{
+  const opposite=gender==='men'?'women':'men';
+  const genderTitle="REPLACE("+TITLE+", '’', ' ')";
+  const positive=tokenFilter(genderTitle,CHINO_GENDERS[gender],NAME),negative=tokenFilter(genderTitle,[...CHINO_GENDERS[opposite],...YOUTH],NAME);
+  const shelf=chinoShelf(gender),conflictingShelf=chinoShelf(opposite);
+  return {sql:"(("+positive.sql+" OR "+shelf.sql+") AND NOT "+negative.sql+" AND NOT "+conflictingShelf.sql+")",params:[...positive.params,...shelf.params,...negative.params,...conflictingShelf.params]};
+}
+function chinoCategoryMatches(gender:'men'|'women',categoryName:string|null|undefined,ctx:ChinoCategoryContext|undefined):boolean{
+ const w=CHINO_WARDROBES[gender];
+ return ctx?.categorySlug===w.leaf&&ctx.parentSlug===w.parent&&ctx.departmentSlug==='fashion'&&categoryName===w.name;
+}
+
 function modifierFilter(word: string): ProductTextFilter {
   const terms = productTypeModifierTerms(word);
   const title = tokenFilter(NAME, terms);
@@ -343,7 +373,14 @@ export function productTypeFilter(query: string, fuzzy = false, original = query
     params: [...titleType.params, ...intent.categoryNames],
   } : titleType;
   const negative = intent.excluded.length ? tokenFilter(normalizedTitle, intent.excluded, apparel ? normalizedTitle : NAME) : null;
-  const qualified = intent.modifiers.filter((word) => !fuzzy || isFixedQualifier(word)).map(modifierFilter);
+  const qualified = intent.modifiers.filter((word) => !fuzzy || isFixedQualifier(word)).map(word=>{
+    if(intent.type[0]==='chino'){
+      const gender=chinoAdultGender(word);
+      if(gender)return chinoGenderFilter(gender);
+      if(COLOURS.has(word))return tokenFilter(TITLE,productTypeModifierTerms(word),NAME);
+    }
+    return modifierFilter(word);
+  });
   const conditions = [...(negative ? [{sql: "NOT " + negative.sql, params: negative.params}] : []), ...qualified];
   // Run accessory exclusions and qualifiers only for rows with class
   // evidence. Otherwise 20 anti-keywords × 57k irrelevant rows stalls search.
@@ -351,24 +388,26 @@ export function productTypeFilter(query: string, fuzzy = false, original = query
     ? "(CASE WHEN " + type.sql + " THEN (" + conditions.map((f) => f.sql).join(" AND ") + ") ELSE FALSE END)"
     : type.sql;
   const params = [...type.params, ...conditions.flatMap((f) => f.params)];
+  const strictChinoQualifier=intent.type[0]==='chino'&&intent.modifiers.some(w=>chinoAdultGender(w)||COLOURS.has(w));
   // The exact full brand query is legitimate, e.g. Pepe Jeans or Calvin Klein
   // Jeans. It cannot accidentally admit a mere brand substring ('jeans').
   return fuzzy ? { sql, params } : {
-    sql: "(" + sql + " OR " + BRAND + " = LOWER(?) OR " + NAME + " = LOWER(?))",
-    params: [...params, original, original],
+    sql: "(" + sql + " OR " + BRAND + " = LOWER(?)"+(strictChinoQualifier?'':" OR "+NAME+" = LOWER(?)")+")",
+    params: [...params, original,...(strictChinoQualifier?[]:[original])],
   };
 }
 
 /** Client-side counterpart of productTypeFilter for the prefetched suggest list. */
 export function productTypeMatchesName(
   query: string, name: string, brand: string | null | undefined, fuzzy = false, original = query,
-  categoryName?: string | null, categoryLabel = false,
+  categoryName?: string | null, categoryLabel = false, categoryContext?:ChinoCategoryContext,
 ): boolean {
   const intent = productTypeIntent(query, fuzzy);
   if (!intent) return true;
   const fullBrand = String(brand || '').trim().toLowerCase();
   const fullName = name.toLowerCase();
-  if (!fuzzy && (fullName === original.trim().toLowerCase() || (fullBrand && fullBrand === original.trim().toLowerCase()))) return true;
+  const strictChinoQualifier=intent.type[0]==='chino'&&intent.modifiers.some(w=>chinoAdultGender(w)||COLOURS.has(w));
+  if (!fuzzy && ((!strictChinoQualifier&&fullName === original.trim().toLowerCase()) || (fullBrand && fullBrand === original.trim().toLowerCase()))) return true;
   const title = fullBrand && fullName.startsWith(fullBrand + ' ') ? fullName.slice(fullBrand.length + 1) : fullName;
   const orderedTitleWords = foldWords(['shirt','tshirt','polo tshirt'].includes(intent.type[0])
     ? title.replace(/\bt[- ]+shirt(s?)\b/g, 'tshirt$1') : title);
@@ -391,6 +430,15 @@ export function productTypeMatchesName(
   const qualifierPhrase = ' ' + qualifierWords.join(' ') + ' ';
   return intent.modifiers.filter((word) => !fuzzy || isFixedQualifier(word)).every((word) => {
     const variants = productTypeModifierTerms(word);
+    if(intent.type[0]==='chino'){
+      const gender=chinoAdultGender(word);
+      if(gender){
+        const opposite=gender==='men'?'women':'men';
+        return (CHINO_GENDERS[gender].some(titleHas)||chinoCategoryMatches(gender,categoryName,categoryContext))
+          && ![...CHINO_GENDERS[opposite],...YOUTH].some(titleHas) && !chinoCategoryMatches(opposite,categoryName,categoryContext);
+      }
+      if(COLOURS.has(word))return variants.some(titleHas);
+    }
     return variants.some((term) => term.includes(' ') ? qualifierPhrase.includes(' ' + term + ' ') : qualifiers.has(term));
   });
 }

@@ -57,6 +57,7 @@ export interface SuggestProduct {
   brand_name?: string | null;
   category_name?: string | null;
   category_slug?:string|null;
+  category_parent_slug?:string|null;
   /** Department slug — used only to scope suggestions when the visitor narrowed the search. */
   department_slug?: string | null;
 }
@@ -179,7 +180,7 @@ export function buildSuggestions(
   };
   const departmentProducts = knowsDept ? catalog.products.filter(p => p.department_slug === dept) : catalog.products;
   const scopedProducts=exactShelf?departmentProducts.filter(p=>p.category_slug===exactShelf.slug&&p.category_name===exactShelf.name&&p.department_slug===exactShelf.departmentSlug):departmentProducts;
-  const matches = (q: string, p: SuggestProduct, fuzzy = false) => productTypeMatchesName(q, p.name, p.brand_name, fuzzy, q, p.category_name);
+  const matches = (q: string, p: SuggestProduct, fuzzy = false) => productTypeMatchesName(q, p.name, p.brand_name, fuzzy, q, p.category_name,false,{categorySlug:p.category_slug,parentSlug:p.category_parent_slug,departmentSlug:p.department_slug});
   // An unfinished class is a different situation from a submitted query.
   // Verify every proposed class alternative against a published product in
   // scope. This turns "blue je" into a real, concise search phrase and
@@ -221,7 +222,7 @@ export function buildSuggestions(
     else if (containsAtWordStart(name, productNeedle)) score = 50;
     else if (exactShelf) score=54;
     else if (alternatives.length && completedProduct(product)) score = 54;
-    else if (typeIntent && productTypeMatchesName(matchQuery, product.name, product.brand_name, false, query, product.category_name)) score = 53;
+    else if (typeIntent && productTypeMatchesName(matchQuery, product.name, product.brand_name, false, query, product.category_name,false,{categorySlug:product.category_slug,parentSlug:product.category_parent_slug,departmentSlug:product.department_slug})) score = 53;
     else if (foldWords(matchQuery).length > 1 && foldWords(matchQuery).every((word) => foldWords(product.name).some((token) => token.startsWith(word)))) score = 52;
     else continue;
     push({

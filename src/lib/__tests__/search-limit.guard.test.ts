@@ -121,3 +121,24 @@ test('real search route keeps polo type separate from brand and exact authored c
  const outside=await(await call('q=handcrafted+home+accents&dept=other')).json();
  expect(outside.products).toEqual([]);expect(outside.categories).toEqual([]);
 });
+
+test('real search route finds exact source chinos by explicit adult gender and color',async()=>{
+ db.exec(`INSERT INTO brands(id,name,slug) VALUES(4,'R&B','r-b'),(5,'Thomas Scott','thomas-scott'),(6,'Navy','navy');
+ INSERT INTO categories VALUES(201,'Fashion & Apparel','fashion',NULL),(202,'Men''s Wardrobe','men-s-wardrobe',201),(203,'Denim, Trousers & Shorts','denim-trousers-shorts',202),(204,'Women''s Wardrobe','women-s-wardrobe',201),(205,'Denim, Trousers & Skirts','denim-trousers-skirts',204);
+ INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status) VALUES
+ (201,'R&B Navy Blue Cotton Regular Fit Chinos','rb-navy-chinos',4,202,203,'published'),
+ (202,'Thomas Scott Men Navy Chinos','thomas-navy-chinos',5,202,203,'published'),
+ (203,'Acme Women Navy Chinos','women-navy-chinos',3,204,205,'published'),
+ (204,'Acme Women Navy Chinos','wrong-gender-chinos',3,202,203,'published'),
+ (205,'Navy Beige Chinos','navy-brand-beige',6,202,203,'published'),
+ (206,'Acme Men Navy Jeans','wrong-product-jeans',3,202,203,'published')`);
+ for(const q of ['men+chinos','men%27s+chinos','men+chino+trousers']){
+  const body=await(await call('q='+q)).json();
+  expect(body.products.map((p:{slug:string})=>p.slug)).toEqual(expect.arrayContaining(['rb-navy-chinos','thomas-navy-chinos']));
+  expect(body.products.some((p:{slug:string})=>['women-navy-chinos','wrong-gender-chinos','wrong-product-jeans'].includes(p.slug))).toBe(false);
+  expect(body.fuzzy).toBe(false);
+ }
+ const navy=await(await call('q=navy+chinos')).json();
+ expect(navy.products.map((p:{slug:string})=>p.slug)).toEqual(expect.arrayContaining(['rb-navy-chinos','thomas-navy-chinos']));
+ expect(navy.products.some((p:{slug:string})=>p.slug==='navy-brand-beige')).toBe(false);
+});

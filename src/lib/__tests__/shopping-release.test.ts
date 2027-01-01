@@ -14,7 +14,7 @@ beforeAll(() => {
     INSERT INTO categories VALUES ('a','Fashion','fashion',NULL,1),('b','Clothing','clothes','a',2),('c','Dresses','dresses','b',3),('d','Garden','garden',NULL,4);
     CREATE TABLE brands(id TEXT PRIMARY KEY,slug TEXT,name TEXT);
     CREATE TABLE products(id TEXT PRIMARY KEY,name TEXT,slug TEXT,category_id TEXT,subcategory_id TEXT,
-      status TEXT,deleted_at TEXT,created_at INTEGER,brand_id TEXT,primary_image TEXT,availability TEXT,
+      status TEXT,deleted_at TEXT,created_at INTEGER,published_at TEXT,brand_id TEXT,primary_image TEXT,availability TEXT,
       india_active INTEGER,global_active INTEGER,india_affiliate_url TEXT,global_affiliate_url TEXT,us_affiliate_url TEXT,
       additional_retailers TEXT,current_price REAL,rating REAL,currency TEXT DEFAULT 'INR',global_market_scope TEXT DEFAULT 'worldwide');
     CREATE TABLE product_market_sync(product_id TEXT,last_result TEXT,checked_at TEXT);
@@ -95,4 +95,20 @@ test('known US and IN catalogue totals and currency sorts remain separate; unkno
   const inSorted=await getProductsPageData({country:'IN',category:'fashion',sort:'price_asc'});
   expect(inSorted.products.some(p=>p.slug==='us-only')).toBe(false);
  }finally{db.prepare("DELETE FROM products WHERE id='us-only'").run();}
+});
+
+test('full product grid shares exact chino gender, navy and category scope predicates',async()=>{
+ db.exec(`INSERT INTO categories VALUES('m','Men''s Wardrobe','men-s-wardrobe','a',5),('mb','Denim, Trousers & Shorts','denim-trousers-shorts','m',6),('w','Women''s Wardrobe','women-s-wardrobe','a',7),('wb','Denim, Trousers & Skirts','denim-trousers-skirts','w',8);
+ INSERT INTO brands VALUES('rb','r-b','R&B'),('n','navy','Navy');
+ INSERT INTO products(id,name,slug,category_id,subcategory_id,status,created_at,brand_id) VALUES
+ ('rb-chino','R&B Navy Blue Cotton Regular Fit Chinos','rb-chino','m','mb','published',400,'rb'),
+ ('women-chino','R&B Women Navy Chinos','women-chino','w','wb','published',401,'rb'),
+ ('navy-beige','Navy Beige Chinos','navy-beige','m','mb','published',402,'n'),
+ ('jeans','R&B Men Navy Jeans','navy-jeans','m','mb','published',403,'rb')`);
+ const men=await getProductsPageData({search:"men's chinos",country:'IN',sort:'relevance'});
+ expect(men.products.map(p=>p.slug)).toEqual(expect.arrayContaining(['rb-chino','navy-beige']));
+ expect(men.products.some(p=>p.slug==='women-chino'||p.slug==='navy-jeans')).toBe(false);
+ const navy=await getProductsPageData({search:'navy chinos',country:'IN',sort:'relevance'});
+ expect(navy.products.map(p=>p.slug)).toEqual(expect.arrayContaining(['rb-chino','women-chino']));
+ expect(navy.products.some(p=>p.slug==='navy-beige'||p.slug==='navy-jeans')).toBe(false);
 });

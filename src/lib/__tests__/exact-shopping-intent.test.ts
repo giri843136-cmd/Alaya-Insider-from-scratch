@@ -14,8 +14,8 @@ beforeEach(()=>{
  db.exec(`CREATE TABLE brands(id TEXT,name TEXT,slug TEXT);
  CREATE TABLE categories(id TEXT,name TEXT,slug TEXT,parent_id TEXT);
  CREATE TABLE products(id TEXT,name TEXT,slug TEXT,brand_id TEXT,category_id TEXT,subcategory_id TEXT,status TEXT,deleted_at TEXT,global_market_scope TEXT DEFAULT 'worldwide');
- INSERT INTO brands VALUES('polo','U.S. Polo Assn.','us-polo-assn'),('acme','Acme','acme');
- INSERT INTO categories VALUES('root','Collectibles, Art & Handmade','collectibles-art-handmade',NULL),('parent','Handmade & Artisan Objects','handmade-artisan-objects','root'),('leaf','Handcrafted Home Accents','handcrafted-home-accents','parent'),('other','Other','other','root'),('wrong-leaf','Handcrafted Home Accents','handcrafted-home-accents','other');
+ INSERT INTO brands VALUES('polo','U.S. Polo Assn.','us-polo-assn'),('acme','Acme','acme'),('rb','R&B','r-b'),('thomas','Thomas Scott','thomas-scott'),('navy','Navy','navy');
+ INSERT INTO categories VALUES('root','Collectibles, Art & Handmade','collectibles-art-handmade',NULL),('parent','Handmade & Artisan Objects','handmade-artisan-objects','root'),('leaf','Handcrafted Home Accents','handcrafted-home-accents','parent'),('other','Other','other','root'),('wrong-leaf','Handcrafted Home Accents','handcrafted-home-accents','other'),('fashion','Fashion & Apparel','fashion',NULL),('mens','Men''s Wardrobe','men-s-wardrobe','fashion'),('mens-bottom','Denim, Trousers & Shorts','denim-trousers-shorts','mens'),('womens','Women''s Wardrobe','women-s-wardrobe','fashion'),('womens-bottom','Denim, Trousers & Skirts','denim-trousers-skirts','womens');
  CREATE VIRTUAL TABLE product_search USING fts5(id UNINDEXED,name,brand,category,subcategory,tags);
  `);
  const add=db.prepare('INSERT INTO products(id,name,slug,brand_id,category_id,subcategory_id,status,deleted_at) VALUES(?,?,?,?,?,?,?,?)');
@@ -28,6 +28,16 @@ beforeEach(()=>{
  add.run('7','Crafted draft decoration','draft-accent','acme','parent','leaf','draft',null);
  add.run('8','Deleted handmade deco','deleted-accent','acme','parent','leaf','published','now');
  add.run('9','Duplicate leaf under wrong parent','wrong-parent','acme','wrong-leaf',null,'published',null);
+ add.run('10','R&B Navy Blue Cotton Regular Fit Chinos','rb-chinos','rb','mens','mens-bottom','published',null);
+ add.run('11','Thomas Scott Men Navy Chinos','thomas-chinos','thomas','mens','mens-bottom','published',null);
+ add.run('12','Acme Women Navy Chinos','women-chinos','acme','womens','womens-bottom','published',null);
+ add.run('13','Acme Women Navy Chinos','misfiled-women','acme','mens','mens-bottom','published',null);
+ add.run('14','Navy Beige Chinos','brand-navy-not-color','navy','mens','mens-bottom','published',null);
+ add.run('15','Acme Navy Blue Jeans','navy-jeans','acme','mens','mens-bottom','published',null);
+ add.run('16','Acme Boys Navy Chinos','boys-chinos','acme','mens','mens-bottom','published',null);
+ add.run('17','Acme Male Navy Chinos','misfiled-men','acme','womens','womens-bottom','published',null);
+ add.run('18','Acme Men Beige Chino Shorts','chino-shorts','acme','mens','mens-bottom','published',null);
+ add.run('19',"Men's Chinos",'exact-name-conflict','acme','womens','womens-bottom','published',null);
  db.exec("INSERT INTO product_search(rowid,id,name,brand,category,subcategory,tags) SELECT p.rowid,p.id,p.name,b.name,'','','' FROM products p JOIN brands b ON b.id=p.brand_id");
 });
 afterEach(()=>db.close());
@@ -81,4 +91,28 @@ test('reviewed shelf identity agrees with authored taxonomy, not an inferred key
  const parent=TAXONOMY_V1.find(x=>x.id===leaf.parent)!;
  const root=TAXONOMY_V1.find(x=>x.id===parent.parent)!;
  expect([leaf.name,leaf.slug,parent.slug,root.slug]).toEqual([shelf.name,shelf.slug,shelf.parentSlug,shelf.departmentSlug]);
+});
+
+test('chinos use exact title type, adult wardrobe gender evidence and literal non-brand color',()=>{
+ const expected=['brand-navy-not-color','rb-chinos','thomas-chinos'];
+ for(const q of ['men chinos',"men's chinos",'men chino trousers']){
+  expect(sqlHits(productTypeFilter(q))).toEqual(expected);
+  expect(sqlHits(productTypeFilter(q,true))).toEqual(expected);
+ }
+ const navy=sqlHits(productTypeFilter('navy chinos'));
+ expect(navy).toEqual(expect.arrayContaining(['rb-chinos','thomas-chinos','women-chinos']));
+ expect(navy).not.toContain('brand-navy-not-color');
+ expect(navy).not.toContain('navy-jeans');expect(navy).not.toContain('chino-shorts');
+ expect(sqlHits(productTypeFilter('women chinos'))).toEqual(['women-chinos']);
+ const hit=productTypeMatchesName("men's chinos",'R&B Navy Blue Cotton Regular Fit Chinos','R&B',false,"men's chinos",'Denim, Trousers & Shorts',false,{categorySlug:'denim-trousers-shorts',parentSlug:'men-s-wardrobe',departmentSlug:'fashion'});
+ expect(hit).toBe(true);
+ expect(productTypeMatchesName('men chinos','Acme Women Navy Chinos','Acme',false,'men chinos','Denim, Trousers & Shorts',false,{categorySlug:'denim-trousers-shorts',parentSlug:'men-s-wardrobe',departmentSlug:'fashion'})).toBe(false);
+});
+test('whole-catalogue FTS and suggestion rail do not require the gender word in R&B title',()=>{
+ const products=searchPublishedProducts(dbFor(),"men's chinos",20,()=> 'fashion',false);
+ expect(products.map(p=>p.slug)).toEqual(expect.arrayContaining(['rb-chinos','thomas-chinos']));
+ expect(products.map(p=>p.slug)).not.toContain('women-chinos');expect(products.map(p=>p.slug)).not.toContain('misfiled-women');
+ const catalog:SuggestCatalog={products,categories:[],brands:[],collections:[],articles:[]};
+ const hits=buildSuggestions(catalog,"men's chinos").suggestions.filter(s=>s.type==='product').map(s=>s.href);
+ expect(hits).toContain('/product/rb-chinos');expect(hits).toContain('/product/thomas-chinos');expect(hits).not.toContain('/product/misfiled-women');
 });
