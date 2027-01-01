@@ -110,7 +110,9 @@ async function getHomeData() {
   // ONE index for the whole showcase (2 lakh capacity): hasLiveProduct() per
   // child used to rebuild the predicate for every subcategory — 452 x 27 ms at
   // 200,000 products, which was 2.3 s of this page.
-  const showcaseIndex = getLiveCategoryIndex();
+  const hdrs=await headers(),geo=resolveVisitorStore(hdrs);
+  const country=detectedCountry(geo),region=regionalCatalogueSql(country);
+  const showcaseIndex = getLiveCategoryIndex(country);
   const promotableSet = getPromotableCategorySlugs(showcaseIndex);
   const withAllChildren = (c: any) => ({
     ...c,
@@ -130,9 +132,6 @@ async function getHomeData() {
   // order — the flag reorders within the predicate-qualified set — then the
   // empties in natural order). Children ride their main's tile per AI.
   const featuredCats = [...populatedCats, ...emptyCats];
-  const hdrs=await headers();
-  const geo=resolveVisitorStore(hdrs);
-  const region=regionalCatalogueSql(detectedCountry(geo));
   const trending = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_trending = 1 AND p.status = 'published' AND p.deleted_at IS NULL${region} ORDER BY p.created_at DESC, p.id ASC LIMIT 8`).all();
   const editorsPicks = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.is_editors_pick = 1 AND p.status = 'published' AND p.deleted_at IS NULL${region} ORDER BY p.created_at DESC, p.id ASC LIMIT 4`).all();
   const mostClicked = db.prepare(`SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id WHERE p.status = 'published' AND p.deleted_at IS NULL${region} AND p.click_count > 0 ORDER BY p.click_count DESC, p.id ASC LIMIT 8`).all();
@@ -244,7 +243,7 @@ export default async function HomePage() {
   });
   const moreEditorsPicks = (editorsPicks as any[]).slice(1).filter((p: any) => !shownProductIds.has(p.id)).slice(0, 4);
   const departments = featuredCats.map(c => ({slug:c.slug,name:c.name,is_live:!c.isEmpty}));
-  const picks = departmentSelection(featuredCats, new Set([...shownProductIds, ...moreEditorsPicks.map(p=>p.id)]));
+  const picks = departmentSelection(featuredCats, new Set([...shownProductIds, ...moreEditorsPicks.map(p=>p.id)]),detectedCountry(geo));
   const editionLabel = new Date().toLocaleDateString('en-GB', { month: 'long', year: 'numeric' });
 
   return (

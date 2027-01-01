@@ -3,10 +3,10 @@ import {cataloguePhoto} from './catalogue-photo';
 import {mpIdFromSlug,mpIdFromUrl,imageMatchesSlug} from './mp-id';
 import {shoppingMarkets} from './shopping-markets';
 
-type Links = {global_store_label:string;global_active:number;india_active:number;global_affiliate_url:string;us_affiliate_url:string;india_affiliate_url:string};
+type Links = {global_market_scope?:string;global_store_label:string;global_active:number;india_active:number;global_affiliate_url:string;us_affiliate_url:string;india_affiliate_url:string};
 export function activeMarkets(p:Links){
   const markets=shoppingMarkets(p);
-  return [markets&1?'IN':'',markets&2?'Global':''].filter(Boolean);
+  return [markets&1?'IN':'',markets&2?(p.global_market_scope==='us_only'?'US only':'Global'):''].filter(Boolean);
 }
 type Row=Links & {id:string;name:string;slug:string;primary_image:string;gallery_images:string;
   current_price:number;currency:string;price_updated_at:string;availability:string;click_count:number;view_count:number;
@@ -19,7 +19,7 @@ function recent(stamp:string,now:number){
 export function priorityAudit(db:Database.Database,now=Date.now()){
   const products=db.prepare(`WITH ranked AS (
     SELECT id,name,slug,sku,primary_image,gallery_images,current_price,currency,price_updated_at,
-      availability,click_count,view_count,global_store_label,global_active,india_active,global_affiliate_url,india_affiliate_url,us_affiliate_url
+      availability,click_count,view_count,global_store_label,global_market_scope,global_active,india_active,global_affiliate_url,india_affiliate_url,us_affiliate_url
     FROM products WHERE status='published' AND deleted_at IS NULL
     ORDER BY COALESCE(click_count,0) DESC,COALESCE(view_count,0) DESC,is_editors_pick DESC,is_featured DESC,id LIMIT 500
   ) SELECT r.*,

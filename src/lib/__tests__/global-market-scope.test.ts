@@ -1,4 +1,5 @@
 import {globalMarketScope,globalScopeErrors,MARKET_SCOPE_PUBLICATION_BLOCK,detectedCountry,usOnlyVisible,regionalCatalogueSql,marketPriceCurrency} from '../global-market-scope';
+import {comparisonDestination} from '../retailer-destination';
 import {parseBudget} from '../search-budget';
 import {parseImportCsv} from '../product-import';
 import Database from 'better-sqlite3';
@@ -65,4 +66,22 @@ test('unknown market cannot infer budget currency but explicit units remain unde
  expect(parseBudget('chair under 100',null)).toBe(null);
  expect(parseBudget('chair under $100',null)?.currency).toBe('USD');
  expect(parseBudget('chair under 100','in')?.currency).toBe('INR');
+});
+
+test('direct comparison handoff does not offer India fallback and unknown sees only verified US link',()=>{
+ const p={global_market_scope:'us_only',global_active:1,india_active:1,india_affiliate_url:'https://example.com/wrong',global_affiliate_url:'https://affiliate.example.com/us',live_store:'in'};
+ expect(comparisonDestination({...p,visitor_country:'IN'}).href).toBe('');
+ expect(comparisonDestination({...p,visitor_country:'DE'}).href).toBe('');
+ expect(comparisonDestination({...p,visitor_country:'US'})).toEqual({href:'https://affiliate.example.com/us',store:'us',destination_type:'global'});
+ expect(comparisonDestination({...p,visitor_country:null}).href).toBe('https://affiliate.example.com/us');
+});
+
+test('US-only JSON-LD emits truthful scope and never constructs currency/Offer or stock markup',()=>{
+ const {buildProductSchema}=require('../product-schema');
+ const result=buildProductSchema({name:'US merchant item',slug:'us-merchant',global_market_scope:'us_only',short_description:'Example',current_price:25,currency:'USD',live_price:999,live_currency:'INR'});
+ expect(result.description).toContain('United States shoppers only');
+ for(const key of ['Offer','offers','price','priceCurrency','availability','aggregateRating'])expect(result).not.toHaveProperty(key);
+});
+test('US-only affiliate scope cannot preserve a retailer canonical override',()=>{
+ expect(globalScopeErrors({...row,canonical_url:'https://example.com/merchant'}).join(' ')).toMatch(/canonical/);
 });

@@ -23,6 +23,7 @@ import {
   invalidateSearchIndex,
   loadSearchCatalog,
   searchIndexAge,
+  searchPublishedProducts,
 } from '@/lib/search-index';
 
 function makeDb(file = ':memory:') {
@@ -63,6 +64,7 @@ function makeDb(file = ':memory:') {
   ).run();
   db.prepare("INSERT INTO comparisons VALUES ('cmp1','Beoplay H95 vs Beoplay EX','beoplay-h95-vs-beoplay-ex','published')").run();
   db.prepare("INSERT INTO comparisons VALUES ('cmp2','Unfinished Head-to-Head','unfinished-head-to-head','draft')").run();
+  db.exec("ALTER TABLE products ADD COLUMN global_market_scope TEXT DEFAULT 'worldwide'");
   return db as unknown as Parameters<typeof loadSearchCatalog>[0];
 }
 
@@ -180,4 +182,19 @@ describe('freshness', () => {
     expect(SEARCH_INDEX_TTL_MS).toBeLessThanOrEqual(60_000);
     expect(SEARCH_INDEX_TTL_MS).toBeGreaterThanOrEqual(10_000);
   });
+});
+
+test('known-market suggestion caches and direct query candidates never cross US-only scope',()=>{
+ const db=makeDb();invalidateSearchIndex();
+ (db as unknown as Database.Database).prepare(`INSERT INTO products(id,name,slug,brand_id,category_id,status,is_featured,global_market_scope)
+ VALUES('us-only','American Example Diffuser','american-example','b1','c2','published',1,'us_only')`).run();
+ const a=getSearchCatalog(db,1000,'US');
+ const inCatalog=getSearchCatalog(db,1001,'IN');
+ const usAgain=getSearchCatalog(db,1002,'US');
+ expect(a.products.some(p=>p.slug==='american-example')).toBe(true);
+ expect(inCatalog.products.some(p=>p.slug==='american-example')).toBe(false);
+ expect(usAgain).toBe(a);
+ expect(searchPublishedProducts(db,'American',8,s=>s,true,'','IN')).toEqual([]);
+ expect(searchPublishedProducts(db,'American',8,s=>s,true,'','US').map(p=>p.slug)).toContain('american-example');
+ (db as unknown as Database.Database).close();invalidateSearchIndex();
 });

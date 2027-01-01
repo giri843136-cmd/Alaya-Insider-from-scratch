@@ -17,6 +17,7 @@ export interface SchemaProductInput {
   primary_image?: string;
   image_source?: string;
   slug?: string;
+  global_market_scope?:string;
   /** Ignored on purpose — see module docblock. */
   live_price?: unknown;
   live_currency?: unknown;
@@ -85,6 +86,7 @@ export function buildProductSchema(p: SchemaProductInput): Record<string, any> {
     const gated = gatedSchemaDescription(p);
     if (gated) schema.description = jsonLdSafeText(gated);
   }
+  if(p.global_market_scope==='us_only')schema.description=[schema.description,'This merchant serves United States shoppers only.'].filter(Boolean).join(' ');
   if (p.brand_name) schema.brand = { '@type': 'Brand', name: jsonLdSafeText(p.brand_name) };
 
   // Local assets or an explicitly permissioned supplier image whose

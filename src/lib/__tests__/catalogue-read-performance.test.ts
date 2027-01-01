@@ -68,10 +68,10 @@ test('brand ID predicate preserves case-insensitive slug and duplicate display-n
 });
 
 test('brand filter intersects search and price without changing pagination or result order',async()=>{
-  const result=await getProductsPageData({brand:'Shared Brand',search:'Albatross',minPrice:'15',sort:'price_asc',limit:1,page:1});
+  const result=await getProductsPageData({brand:'Shared Brand',search:'Albatross',minPrice:'15',country:'US',sort:'price_asc',limit:1,page:1});
   expect(result.pagination.total).toBe(2);
   expect(result.products.map(p=>p.slug)).toEqual(['b1']);
-  const tail=await getProductsPageData({brand:'Shared Brand',search:'Albatross',minPrice:'15',sort:'price_asc',limit:1,page:100});
+  const tail=await getProductsPageData({brand:'Shared Brand',search:'Albatross',minPrice:'15',country:'US',sort:'price_asc',limit:1,page:100});
   expect(tail.pagination.page).toBe(2);
   expect(tail.products.map(p=>p.slug)).toEqual(['a2']);
 });

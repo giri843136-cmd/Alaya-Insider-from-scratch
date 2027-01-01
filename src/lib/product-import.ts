@@ -1065,7 +1065,7 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       if(status!=='draft')errors.push('US-only scope requires explicit draft status.');
       errors.push(...globalScopeErrors({global_market_scope:globalScope,status,global_active:globalActive,india_active:indiaActive,
         global_affiliate_url:globalAffiliateUrl,global_store_label:safeCol(cells,'global_store_label'),global_affiliate_network:safeCol(cells,'global_affiliate_network'),india_affiliate_url:indiaAffiliateUrl,
-        india_asin:indiaAsin,us_asin:usAsin,us_affiliate_url:usAffiliateUrl,affiliate_url:safeCol(cells,'affiliate_url'),currency}));
+        india_asin:indiaAsin,us_asin:usAsin,us_affiliate_url:usAffiliateUrl,affiliate_url:safeCol(cells,'affiliate_url'),canonical_url:safeCol(cells,'canonical_url'),currency}));
     }
     if (currency && !/^[A-Za-z]{3}$/.test(currency)) errors.push('currency must be a three-letter code such as INR or USD');
 

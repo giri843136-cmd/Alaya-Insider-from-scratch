@@ -10,7 +10,7 @@ export function RecordProductView({ product }: { product: RecentProduct }) {
 }
 
 export default function RecentlyViewed() {
-  const [items, setItems] = useState<RecentProduct[]>([]);
+  const [items, setItems] = useState<(RecentProduct&{global_market_scope?:string})[]>([]);
   const [suggestions, setSuggestions] = useState<Array<{slug: string; name: string; primary_image: string | null; brand_name: string | null; category_name: string | null}>>([]);
   useEffect(() => {
     let controller: AbortController | undefined;
@@ -27,7 +27,7 @@ export default function RecentlyViewed() {
         .catch(() => {});
       fetch(`/api/products/available?slugs=${encodeURIComponent(recent.map(p => p.slug).join(','))}`, { signal: controller.signal })
         .then(res => res.ok ? res.json() : null)
-        .then(data => { if (generation === currentGeneration && Array.isArray(data?.slugs)) { const live = new Set(data.slugs); setItems(recent.filter(p => live.has(p.slug)).slice(0, 8)); } })
+        .then(data => { if (generation === currentGeneration && Array.isArray(data?.slugs)) { const live = new Set(data.slugs); const scoped=new Set(Array.isArray(data.usOnlySlugs)?data.usOnlySlugs:[]);setItems(recent.filter(p=>live.has(p.slug)).slice(0,8).map(p=>({...p,global_market_scope:scoped.has(p.slug)?'us_only':undefined}))); } })
         .catch(() => {});
     };
     const storage = (e: StorageEvent) => { if (e.key === RECENT_KEY) update(); };

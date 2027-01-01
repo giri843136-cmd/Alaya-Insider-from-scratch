@@ -216,7 +216,9 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
     />
   ) : null;
 
-  const liveIndex = getLiveCategoryIndex();
+  const hdrs=await headers(),geo=resolveVisitorStore(hdrs);
+  const country=detectedCountry(geo),region=regionalCatalogueSql(country);
+  const liveIndex = getLiveCategoryIndex(country);
   const subcategories = db.prepare(
     'SELECT id, name, slug, description, image FROM categories WHERE parent_id = ? ORDER BY sort_order, id'
   ).all(category.id) as any[];
@@ -230,9 +232,6 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
 
   const page = categoryPageNumber((await searchParams)?.page);
   const offset = (page - 1) * PER_PAGE;
-  const hdrs = await headers();
-  const geo = resolveVisitorStore(hdrs);
-  const region=regionalCatalogueSql(detectedCountry(geo));
   const scope = `(p.category_id = ? OR p.subcategory_id = ? OR p.category_id IN (SELECT id FROM categories WHERE parent_id = ?))
       AND p.status = 'published' AND p.deleted_at IS NULL${region}`;
   const bindings = [category.id, category.id, category.id];

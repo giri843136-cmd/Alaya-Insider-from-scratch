@@ -51,7 +51,7 @@ test.each([
   const response=await GET(new NextRequest('http://localhost/api/search?dept=clothing&q='+encodeURIComponent(q),{headers:{'x-test-geo':'IN'}}));
   const body=await response.json();
   expect(body.products.map((p:{slug:string})=>p.slug).sort()).toEqual(expected);
-  const grid=await getProductsPageData({search:q,category:'clothing',store:'in'});
+  const grid=await getProductsPageData({search:q,category:'clothing',store:'in',country:'IN'});
   expect(grid.products.map(p=>p.slug).sort()).toEqual(expected);
 });
 

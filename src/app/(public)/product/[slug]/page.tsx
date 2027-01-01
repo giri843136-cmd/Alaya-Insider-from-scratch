@@ -122,7 +122,7 @@ const getProduct = cache(async function getProduct(slug: string) {
       // no consumer can ever render a non-http href and the unsafe string never
       // ships to the browser.
       ...withSafeAffiliateUrls(product),
-      canonical_url: editorialCanonical(slug, product.canonical_url),
+      canonical_url: product.global_market_scope==='us_only'?'':editorialCanonical(slug, product.canonical_url),
       ...notes,
       conflict,
       // Bullet cells: split each element too, so a row written before the pipe
@@ -281,6 +281,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
               page keeps its place, the link stays honest, and the reader is
               given somewhere to go rather than a dead tap. No price is
               printed — the no-price policy holds even here. */}
+          {product.global_market_scope==='us_only'&&<p className="mb-3 rounded-md border border-line p-3 text-sm text-ink-muted">United States only. This merchant's offer is intended for United States shoppers; confirm delivery eligibility directly with the retailer.</p>}
           {soldOut && (
             <div className="mt-6 rounded-xl border border-line-strong bg-paper p-4" role="status">
               <p className="text-sm font-medium text-ink">Out of stock at the retailer</p>

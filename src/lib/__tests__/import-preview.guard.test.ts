@@ -234,3 +234,21 @@ describe('UNIT B: import preview — see the future, write nothing', () => {
     }
   });
 });
+
+test('US-only merchant CSV has exact draft-only preview/apply and refuses duplicate or publication',async()=>{
+ const csv='name,category,brand,status,currency,global_market_scope,global_active,india_active,global_affiliate_url,global_store_label,global_affiliate_network,primary_image,image_source\nExact US Scoped Fixture,Incident Beauty,Incident Brand,draft,USD,us_only,yes,no,https://affiliate.example.com/verified,Example Merchant,CJ Affiliate,/api/uploads/example.jpg,supplier-permissioned\n';
+ const beforeDb=dbh(),before=counts(beforeDb);beforeDb.close();
+ const pre=await call(csv,true);
+ expect(pre.status).toBe(200);expect(pre.body.counts['would-insert']).toBe(1);
+ const afterPreview=dbh();expect(counts(afterPreview)).toEqual(before);afterPreview.close();
+ const applied=await call(csv,false);
+ expect(applied.status).toBe(200);expect(applied.body.created).toBe(1);expect(applied.body.updated).toBe(0);expect(applied.body.failed).toBe(0);
+ const rowDb=dbh();
+ expect(rowDb.prepare("SELECT status,currency,global_market_scope,global_active,india_active,india_affiliate_url,us_affiliate_url,affiliate_url FROM products WHERE name='Exact US Scoped Fixture'").get()).toEqual({
+  status:'draft',currency:'USD',global_market_scope:'us_only',global_active:1,india_active:0,india_affiliate_url:'',us_affiliate_url:'',affiliate_url:''});
+ expect(()=>rowDb.prepare("UPDATE products SET status='published' WHERE name='Exact US Scoped Fixture'").run()).toThrow();
+ rowDb.close();
+ const duplicate=await call(csv,true);expect(duplicate.body.counts['would-insert']).toBe(0);expect(duplicate.body.counts['would-update']).toBe(0);
+ const publication=await call(csv.replace(',draft,',',published,'),true);
+ expect(publication.body.counts['would-insert']).toBe(0);expect(publication.body.rows[0].error).toMatch(/US-only/);
+});

@@ -150,7 +150,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
     try {
       sendClickBeacon({
         product_id: p.id,
-        ...clickMarket(d.href, /^india$|^in$/i.test(d.countryLabel)),
+        ...(usOnly?{store:'us',destination_type:'global'} as const:clickMarket(d.href, /^india$|^in$/i.test(d.countryLabel))),
         source_page: typeof window !== 'undefined' ? window.location.pathname : '',
       }, {analyticsProductSlug:p.slug});
     } catch {

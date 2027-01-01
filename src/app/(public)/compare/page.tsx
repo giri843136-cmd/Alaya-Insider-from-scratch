@@ -1,3 +1,6 @@
+import {headers} from 'next/headers';
+import {resolveVisitorStore} from '@/lib/geo';
+import {detectedCountry,regionalCatalogueSql} from '@/lib/global-market-scope';
 import { countLiveComparisonProducts } from '@/lib/comparison-liveness';
 import { ensureDbReady } from '@/lib/init';
 import type { CSSProperties } from 'react';
@@ -41,17 +44,18 @@ export async function generateMetadata({
   };
 }
 
-export default function CompareIndexPage() {
+export default async function CompareIndexPage() {
   ensureDbReady();
   // Explicit column list (allow-list habit): only public-safe fields are read.
   const db = getDb();
-  const guides = guideSets();
+  const country=detectedCountry(resolveVisitorStore(await headers()));
+  const guides = guideSets(undefined,country);
   const comparisons = db
     .prepare(
       `SELECT title, slug, description, product_ids FROM comparisons WHERE status = 'published' ORDER BY created_at DESC`,
     )
     .all() as { title: string; slug: string; description: string; product_ids: string }[];
-  const live = db.prepare("SELECT 1 FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL");
+  const live = db.prepare("SELECT 1 FROM products WHERE id = ? AND status = 'published' AND deleted_at IS NULL"+regionalCatalogueSql(country,''));
   const availableComparisons = comparisons.filter(c => countLiveComparisonProducts(c.product_ids, id => Boolean(live.get(id))) >= 2);
 
   return (
@@ -82,7 +86,7 @@ export default function CompareIndexPage() {
       {availableComparisons.length === 0 ? (
         <div className="guide-pairs">{guides.map(g=><article key={g.search}>
           <h3>{g.title}</h3><p>{g.note}</p>
-          <div>{g.products.slice(0,3).map(p=><Link key={p.slug} href={'/product/'+p.slug}>{p.name}</Link>)}</div>
+          <div>{g.products.slice(0,3).map(p=><Link key={p.slug} href={'/product/'+p.slug} >{p.name}{p.global_market_scope==='us_only'?' · United States only':''}</Link>)}</div>
           <Link href={g.compare}>Compare side by side →</Link></article>)}
           {!guides.length && <Link href="/products">Choose products to compare</Link>}</div>
       ) : (

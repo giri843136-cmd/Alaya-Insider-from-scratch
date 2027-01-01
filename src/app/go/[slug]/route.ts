@@ -75,7 +75,7 @@ export async function GET(req: NextRequest, { params }: { params: Promise<{ slug
 
     if (redirectUrl) {
       const visitor = resolveVisitorStore(req.headers);
-      const { store, destination_type: market } = clickMarket(redirectUrl,
+      const { store, destination_type: market } = product.global_market_scope==='us_only'?{store:'us',destination_type:'global'} as const:clickMarket(redirectUrl,
         indiaEnabled && redirectUrl === safeOutboundUrl(product.india_affiliate_url));
       // Track click with destination type — only when we really send them away.
       db.prepare(`INSERT INTO affiliate_clicks (id, product_id, destination_type, source_page, device, user_agent, referrer, clicked_at)

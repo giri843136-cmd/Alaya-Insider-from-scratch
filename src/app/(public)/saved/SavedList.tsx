@@ -18,6 +18,7 @@ export default function SavedList() {
   // saved). The saved list lives in localStorage and outlives the products.
   const [drops,setDrops]=useState<string[]>([]);
   const [gone, setGone] = useState<string[]>([]);
+  const [usOnly,setUsOnly]=useState<string[]>([]);
 
   useEffect(() => {
     const sync = () => {
@@ -51,6 +52,7 @@ export default function SavedList() {
         if(controller.signal.aborted)return;
         setDrops(batches.flatMap(data=>Array.isArray(data.drops)?data.drops:[]));
         setGone(slugs.filter((slug) => !live.has(slug)));
+        setUsOnly(batches.flatMap(data=>Array.isArray(data.usOnlySlugs)?data.usOnlySlugs:[]));
       })
       .catch(() => {});
     return () => controller.abort();
@@ -93,7 +95,7 @@ export default function SavedList() {
       <div className="fade-in-up rounded-[18px] border border-cardline bg-white px-6 py-16 text-center">
         <p className="text-[17px] font-semibold text-[#0f1111]">These products are no longer available</p>
         <p className="mx-auto mt-2 max-w-md text-sm text-ink-muted">
-          Everything on your list has left the catalogue. Anything you save from now on will appear here.
+          These items have left the catalogue or are not offered in your current shopping region. They remain saved on this device.
         </p>
         <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
           <button
@@ -115,8 +117,7 @@ export default function SavedList() {
     <div>
       {gone.length > 0 && (
         <p className="mb-4 rounded-md border border-line bg-paper px-3 py-2 text-[12.5px] text-ink-muted" role="status">
-          {gone.length} saved {gone.length === 1 ? 'product is' : 'products are'} no longer available and{' '}
-          {gone.length === 1 ? 'has' : 'have'} been hidden from this list.
+          {gone.length} saved {gone.length === 1 ? 'product is' : 'products are'} unavailable in your current shopping region or catalogue, and hidden from this view.
         </p>
       )}
       <div className="mb-6 flex items-center justify-between">
@@ -141,7 +142,7 @@ export default function SavedList() {
           <div key={item.slug} className="card-in">
             {drops.includes(item.slug)&&<p className="mb-2 rounded-lg bg-[#e4ecd9] px-3 py-2 text-sm font-medium" role="status">Price drop recorded this week</p>}
             <ProductCard
-              product={{ slug: item.slug, name: item.name, brand_name: item.brand, primary_image: item.image }}
+              product={{ slug: item.slug, name: item.name, brand_name: item.brand, primary_image: item.image,global_market_scope:usOnly.includes(item.slug)?'us_only':undefined }}
             />
           </div>
         ))}
