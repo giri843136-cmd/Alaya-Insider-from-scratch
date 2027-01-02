@@ -1,6 +1,7 @@
 'use client';
 import Link from 'next/link';
 import { useState } from 'react';
+import { recordNewsletterRequest } from '@/lib/shopping-metrics';
 
 interface Props {
   title?: string; subtitle?: string; ctaText?: string; source?: string; compact?: boolean; dark?: boolean;
@@ -16,6 +17,7 @@ export default function NewsletterBox({ title = 'Get the Good Finds First', subt
     try {
       const res = await fetch('/api/newsletter', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, source }) });
       const data = await res.json();
+      if (res.ok) recordNewsletterRequest(source);
       if (res.status === 202) { setStatus('pending'); setMessage(data.message || 'Request saved. Email delivery is delayed.'); setEmail(''); }
       else if (res.ok) { setStatus('success'); setMessage(data.message || 'Thank you!'); setEmail(''); }
       else { setStatus('error'); setMessage(data.error || 'Something went wrong.'); }

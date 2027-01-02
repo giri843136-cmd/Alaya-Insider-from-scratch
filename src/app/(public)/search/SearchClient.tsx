@@ -33,12 +33,14 @@ type SearchClientProps = {
   initialDept?: string;
   initialAttempted?: boolean;
   initialError?: boolean;
+  departments?: Array<{ slug: string; name: string }>;
 };
 
 export default function SearchClient({
   initialResults,
   initialAttempted = false,
   initialError = false,
+  departments = [],
 }: SearchClientProps) {
   const searchParams = useSearchParams();
   const dept = searchParams.get('dept') || '';
@@ -294,9 +296,16 @@ export default function SearchClient({
               <div className="rounded-[28px] border border-line bg-paper px-6 py-20 text-center" role="alert">
                 <p className="font-display text-xl text-accent">No results for “{query}”</p>
                 <p className="mt-2 text-sm text-ink-muted">
-                  Check the spelling, try a shorter word (a brand or a product type), or browse the
-                  departments.
+                  We may not list this yet. Check the spelling, try a shorter word such as a brand or a
+                  product type, or pick a department.
                 </p>
+                {departments.length > 0 && (
+                  <nav aria-label="Departments with products" className="mt-6 flex flex-wrap justify-center gap-2">
+                    {departments.map((d) => (
+                      <Link key={d.slug} prefetch={false} href={`/category/${d.slug}`} className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 text-[13px] text-ink transition hover:border-line-strong hover:text-accent">{d.name}</Link>
+                    ))}
+                  </nav>
+                )}
                 <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
                   <Link href="/products" className="btn btn-primary">Browse products</Link>
                   <Link href="/categories" className="btn btn-outline">All departments</Link>

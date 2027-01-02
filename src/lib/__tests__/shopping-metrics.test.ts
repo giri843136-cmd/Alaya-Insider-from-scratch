@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import {publicProduct} from '../public-product';
-import {itemMetrics,searchMetrics,shoppingSurface,recordShoppingEvent,publicFunnelId,funnelIdFromProductPath} from '../shopping-metrics';
+import {itemMetrics,searchMetrics,shoppingSurface,recordListAction,recordNewsletterRequest,recordShoppingEvent,publicFunnelId,funnelIdFromProductPath} from '../shopping-metrics';
 
 describe('privacy-safe shopping funnel',()=>{
   const saved=Object.getOwnPropertyDescriptor(globalThis,'window');
@@ -45,5 +45,19 @@ describe('privacy-safe shopping funnel',()=>{
     browser.location.pathname='/admin/analytics';
     expect(recordShoppingEvent('shopping_search_results',metrics)).toBe(false);
     expect(gtag).toHaveBeenCalledTimes(1);
+  });
+  test('saves, comparisons and newsletter requests need consent and carry no personal data',()=>{
+    const gtag=jest.fn();
+    const browser={location:{origin:'https://alayainsider.com',pathname:'/brand/titan'},localStorage:{getItem:jest.fn(()=> 'denied')},gtag};
+    Object.defineProperty(globalThis,'window',{configurable:true,value:browser});
+    expect(recordListAction('add_to_wishlist','blue-watch')).toBe(false);
+    browser.localStorage.getItem.mockReturnValue('granted');
+    expect(recordListAction('add_to_wishlist','me@example.com')).toBe(false);
+    expect(gtag).not.toHaveBeenCalled();
+    recordListAction('add_to_compare','blue-watch');
+    expect(gtag).toHaveBeenLastCalledWith('event','add_to_compare',{item_list_id:'brand',funnel_item_id:'blue-watch',items:[{item_id:'blue-watch'}],page_location:'https://alayainsider.com/brand/titan',page_type:'brand'});
+    recordNewsletterRequest('me@example.com');
+    expect(gtag).toHaveBeenLastCalledWith('event','newsletter_request',expect.objectContaining({form:'other'}));
+    expect(JSON.stringify(gtag.mock.calls)).not.toContain('me@');
   });
 });

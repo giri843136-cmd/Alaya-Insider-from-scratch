@@ -2,6 +2,7 @@
 
 import { useListWarning } from './useListWarning';
 import { isSavedTemporary } from '@/lib/wishlist';
+import { recordListAction } from '@/lib/shopping-metrics';
 import { useEffect, useState } from 'react';
 import { isSaved, subscribeSaved, toggleSaved } from '@/lib/wishlist';
 
@@ -37,6 +38,7 @@ export default function WishlistButton({ product, variant = 'card', className = 
     });
     if (isSavedTemporary()) warn('Browser storage unavailable. Changes to your saved list will be lost on refresh.');
     setSaved(nowSaved);
+    if (nowSaved) recordListAction('add_to_wishlist', product.slug);
     setAnnouncement(nowSaved ? 'Saved to your list' : 'Removed from your list');
   };
 

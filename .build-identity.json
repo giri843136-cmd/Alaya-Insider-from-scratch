@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "c0728a82c9ddfc7901edefe9e8ef34ffe5cd537f",
-  "branch": "perf/live-catalogue-indexes-20270102",
-  "committedAt": "2027-01-02T09:34:23+05:30",
+  "commit": "42d5174cda24f14c50b202f7dae7ed5ae25401cf",
+  "branch": "feat/brand-discovery-and-actions-20270102",
+  "committedAt": "2027-01-02T09:38:08+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T04:04:24.025Z",
+  "generatedAt": "2027-01-02T04:09:42.388Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2564,
-  "digest": "1b9451c834d1f8af2c877693feb27b2d694f63ee22c7362ee9d4cb95e7aed1c9",
+  "fileCount": 2565,
+  "digest": "868e5698cdb1cd63cbf54902a830d2d2d1c2ef0e93e9e936794963835fb70b3c",
   "files": [
     {
       "p": ".env.example",
@@ -682,8 +682,8 @@
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
-      "h": "c63dc36a1836b12aed0c349c0f622d9086754982b34de61a45e33bb4e7f023e3",
-      "s": 5977
+      "h": "8da41b48d6e8d737b903a49d163d37f79514c98227683cdb004c99b01f89bdc1",
+      "s": 5776
     },
     {
       "p": "docs/CATALOGUE-TRUST-2026-12-26.md",
@@ -767,8 +767,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "260774592d0b48e48a6bd08f11a3cf05e982e344cbe730f773e583f62e46d29a",
-      "s": 46907
+      "h": "ce51a8691aa8e1175027ec70604228df52d89cda10389321b2b359c90216cdad",
+      "s": 46741
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -947,8 +947,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "edc21ac0e56b87486f7ef357587ec3445303acf070e2735f7999e473f34127ea",
-      "s": 26649
+      "h": "ca3b39ac2d1edea471de223dfdbdfff0f4161827abfed76fe69d6e44d72bce00",
+      "s": 26665
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -7447,8 +7447,8 @@
     },
     {
       "p": "src/app/(public)/brand/[slug]/page.tsx",
-      "h": "301da0b5ba7b5bfb92cd95004409e9078443b9f00e285c633168ea736427d503",
-      "s": 7098
+      "h": "37147e8137274fd1be81724dd82cfd66b9a1543a8e9e5f9a86033e62d6be91dc",
+      "s": 8382
     },
     {
       "p": "src/app/(public)/brands/loading.tsx",
@@ -7647,8 +7647,8 @@
     },
     {
       "p": "src/app/(public)/search/SearchClient.tsx",
-      "h": "838f46d8210e8af68a35a9a6bbddd4c518229ed3a2d95b296be7eaa9eed6a7b4",
-      "s": 17016
+      "h": "e792365bc0230a01f821aeb59a96395820184cbbd81ebf630294e35186df57f1",
+      "s": 17663
     },
     {
       "p": "src/app/(public)/search/layout.tsx",
@@ -7662,8 +7662,8 @@
     },
     {
       "p": "src/app/(public)/search/page.tsx",
-      "h": "d925674e962dbb5d53a667b62aeabe22a8df934310abe01896e35130def723be",
-      "s": 2864
+      "h": "2e23584549f7e1bb807164049d7804374446ec88494b9f75366b3c1a8cc7cedf",
+      "s": 3260
     },
     {
       "p": "src/app/(public)/showroom/page.tsx",
@@ -8927,8 +8927,8 @@
     },
     {
       "p": "src/components/public/CompareButton.tsx",
-      "h": "f502e00382a5b77cd77a1ce3710eb747b2fa42bc9a46d32fa713ddb6c6541c15",
-      "s": 3575
+      "h": "a05d33ed3e5317e594f09375c19c91f4fa373ca02491ef8bd5c0955be3d04050",
+      "s": 3706
     },
     {
       "p": "src/components/public/ContactForm.tsx",
@@ -8997,8 +8997,8 @@
     },
     {
       "p": "src/components/public/NewsletterBox.tsx",
-      "h": "9463e772f3679e44996772060c1fe3a12705582f5415535fffb8740f97f7e024",
-      "s": 4806
+      "h": "9fab627fc91c684b84e387ec0e62a06f4a0778739adc8c4ec56bc7dad3e7434b",
+      "s": 4923
     },
     {
       "p": "src/components/public/PageSkeleton.tsx",
@@ -9067,8 +9067,8 @@
     },
     {
       "p": "src/components/public/WishlistButton.tsx",
-      "h": "0c0cc0e6cb9fb7f78d63d3c3aa587b8ca266ba51b15f669dd233cb5884230b0d",
-      "s": 2783
+      "h": "a9a823cff675f38ad2745a783214469368d64087dd1f8ee6f2d8a09604622311",
+      "s": 2911
     },
     {
       "p": "src/components/public/__tests__/agent-tools.behaviour.test.ts",
@@ -9539,6 +9539,11 @@
       "p": "src/lib/__tests__/backup-verify.guard.test.ts",
       "h": "294aeb7c844c3e5a762b89c074664c95143e31be9fae984d94ef5a1027f4c988",
       "s": 15941
+    },
+    {
+      "p": "src/lib/__tests__/brand-summary.test.ts",
+      "h": "7fe7cd07da23c1490bad0b7e0d30849cad1758a6765ca14783c1c1a5ceb32e56",
+      "s": 1841
     },
     {
       "p": "src/lib/__tests__/build-identity-baked.guard.test.ts",
@@ -10201,11 +10206,6 @@
       "s": 13136
     },
     {
-      "p": "src/lib/__tests__/live-catalogue-indexes.guard.test.ts",
-      "h": "709894dd93e3bf6da60ae6aef6fc61950dded0b8fd1c4202cabedfbd52675bde",
-      "s": 3719
-    },
-    {
       "p": "src/lib/__tests__/live-showroom.test.ts",
       "h": "dfff086b2590fb52e1a4fe2a45a20d714ab4cd3d6cdd2c8e9d35f41966d62bb0",
       "s": 1478
@@ -10672,8 +10672,8 @@
     },
     {
       "p": "src/lib/__tests__/scale-2-lakh.guard.test.ts",
-      "h": "f3b0575c301d7645c4c3965393828de7e56e47b4fca5b091f1afd899487493af",
-      "s": 6054
+      "h": "172d26af430213eca4350a6dd19d2dbcce4f899220d8dd28bcd009efa44d1a7c",
+      "s": 5896
     },
     {
       "p": "src/lib/__tests__/search-behaviour.guard.test.ts",
@@ -10782,8 +10782,8 @@
     },
     {
       "p": "src/lib/__tests__/shopping-metrics.test.ts",
-      "h": "eafb0bea7c6d38ef657df61842ff27a379824c79f2a5df9bba0e9fead94dabb6",
-      "s": 3562
+      "h": "426e266077772b4cda9f8ea9dbfe13f4e7b1e0a52324bd56a3f1dc7d6ecf59b9",
+      "s": 4711
     },
     {
       "p": "src/lib/__tests__/shopping-mobile-delivery.test.ts",
@@ -11526,6 +11526,11 @@
       "s": 6574
     },
     {
+      "p": "src/lib/brand-summary.ts",
+      "h": "0fd169810bc3ee0b30e6e5b41ae24bd430679a0902823a913c29818a4a852a79",
+      "s": 1842
+    },
+    {
       "p": "src/lib/build-marker.ts",
       "h": "65e641d0795c773b4800de9abe98a54e857ef0ed94d5322a32828f6bd13b6302",
       "s": 9333
@@ -11732,8 +11737,8 @@
     },
     {
       "p": "src/lib/db.ts",
-      "h": "fa1ca61c8da63e4062c6b46d33d56a30dcec4d3323d1043237fcb918f03f4cd5",
-      "s": 5572
+      "h": "2559312883f2074cdfa98baca96a707b9aceca3ad0279552aaff4b179416ddce",
+      "s": 5371
     },
     {
       "p": "src/lib/demo-products.ts",
@@ -12437,8 +12442,8 @@
     },
     {
       "p": "src/lib/schema.ts",
-      "h": "e9c6a226d918dc198de1c8ad45370cbf474b9b939dc0e9a120ae6e7b658d17df",
-      "s": 73660
+      "h": "7051ae255732bee5ab96b31b20385699a489ac6679ab4d1837fdac7e7fd043fb",
+      "s": 72404
     },
     {
       "p": "src/lib/search-aliases.ts",
@@ -12532,8 +12537,8 @@
     },
     {
       "p": "src/lib/shopping-metrics.ts",
-      "h": "0963291231c058b7faebebad17680f91d701ece984c038a688d9c584cfebb37f",
-      "s": 2966
+      "h": "349c50842a1b66f9a5cf250951afc0ce5e948768c3d8e7d2944261bb8a6e0f21",
+      "s": 3590
     },
     {
       "p": "src/lib/sitemap-entries.ts",

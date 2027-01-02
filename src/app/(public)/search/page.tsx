@@ -6,6 +6,7 @@ import { SITE_URL } from '@/lib/structured-data';
 import { normalizeSearchInput } from '@/lib/search-input';
 import { isSearchResponse } from '@/lib/search-response';
 import { GET as getSearchResults } from '@/app/api/search/route';
+import { getNavDepartments } from '@/lib/category-promotion';
 import { SearchShell } from './SearchClient';
 
 // TASK 7 (2026-09-23): /search self-canonicalizes.
@@ -64,8 +65,15 @@ export default async function SearchPage({ searchParams }: { searchParams: Searc
     }
   }
 
+  // A search that finds nothing offers departments that hold products now.
+  const found = initialResults as { products?: unknown[] } | null;
+  const departments = found && !found.products?.length
+    ? getNavDepartments().filter((d) => d.is_live).map(({ slug, name }) => ({ slug, name }))
+    : [];
+
   return (
     <SearchShell
+      departments={departments}
       initialResults={initialResults}
       initialQuery={query}
       initialDept={dept}
