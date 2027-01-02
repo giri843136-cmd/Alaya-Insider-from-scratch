@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "c64eb0ae6c3ef6d46fe25cde4e6bb7646adc3ab1",
+  "commit": "24077eadc8abcedf3a1df4db2c28bc918f43a6b7",
   "branch": "main",
-  "committedAt": "2027-01-02T22:16:43+05:30",
+  "committedAt": "2027-01-02T22:29:49+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T16:46:44.453Z",
+  "generatedAt": "2027-01-02T16:59:50.195Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2583,
-  "digest": "458d6de767b46731f963e48649bb858b2d3f14040ff0261dde1d8fc47074c0e9",
+  "digest": "aa00bff4a48538756e8d6b2747806af025024c3184401a1296924fea6d65517a",
   "files": [
     {
       "p": ".env.example",
@@ -9927,8 +9927,8 @@
     },
     {
       "p": "src/lib/__tests__/feed-mirror.test.ts",
-      "h": "e09f85382d526a1ec51378880eee860b4dfa44e1787c53f48ad3f8d89aec4d93",
-      "s": 3897
+      "h": "5916200c9deacd37af4a0ba3dc7ea83f672e1b1aa6b306c276460360b25d7e20",
+      "s": 4344
     },
     {
       "p": "src/lib/__tests__/fitted-outfit.test.ts",
@@ -12132,8 +12132,8 @@
     },
     {
       "p": "src/lib/marketplace-sync/feed-mirror.ts",
-      "h": "880012e4455d92341e9e8caba2c0bb7a68214528b776a182ceee8f39a43bebb5",
-      "s": 5923
+      "h": "3456cbc6412c87324cbb9be4ad865ae5c5650076bba4d78e7d5196228ceb79c2",
+      "s": 6029
     },
     {
       "p": "src/lib/marketplace-sync/plan.ts",
@@ -12142,8 +12142,8 @@
     },
     {
       "p": "src/lib/marketplace-sync/run.ts",
-      "h": "c3abdbc846bb5a13de809ba080ac61d3d56b6206d4f08e4644cfd4b92ada22d7",
-      "s": 11206
+      "h": "7123d4bd0fd3dcae0e2b41434fc7bfe7646d64e2a6d2f1a0e7e1a560c6a7be17",
+      "s": 11936
     },
     {
       "p": "src/lib/marketplace-sync/scheduler.ts",
@@ -12167,8 +12167,8 @@
     },
     {
       "p": "src/lib/marketplace-sync/writer.ts",
-      "h": "3b3ecd2c1547f754051077503cf01b1e2aace035cedb5ec0a76d009d7b7e8404",
-      "s": 10951
+      "h": "190857ee2209cca9cc2be91abae1ae9b15fecb78d4c47933af97b37b4f372f06",
+      "s": 11117
     },
     {
       "p": "src/lib/mcp-server.ts",
