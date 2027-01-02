@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "7866032d6f7fcdf902dddf6a5763870c3eb2b975",
+  "commit": "5ca857a5ba952a52dd1ca80871b630423cdc5d0c",
   "branch": "main",
-  "committedAt": "2027-01-02T17:56:00+05:30",
+  "committedAt": "2027-01-02T18:05:25+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T12:26:01.148Z",
+  "generatedAt": "2027-01-02T12:35:25.990Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2579,
-  "digest": "2a6357e327136c9587b37b55354bf7d0de1f98a469bcc44b53aad0813b053c58",
+  "fileCount": 2580,
+  "digest": "5ba465b4988f0fd7d9e788d8af2c9042ff6834e9ba4339b988c1e7839f3bd819",
   "files": [
     {
       "p": ".env.example",
@@ -8542,8 +8542,8 @@
     },
     {
       "p": "src/app/api/search/route.ts",
-      "h": "f969ebd8f7f3c29d833335f301c05b9736109929f1df1151b41af2d8965ac5fc",
-      "s": 17474
+      "h": "d29df4b974af91e39d59f3beecbadb6c7694f9cb374cd3297b4c3834553ac214",
+      "s": 17536
     },
     {
       "p": "src/app/api/search/suggest/route.ts",
@@ -10726,6 +10726,11 @@
       "s": 24775
     },
     {
+      "p": "src/lib/__tests__/search-everyday-words.test.ts",
+      "h": "e224107e5ed3d70c14ee6e272206f01cbe80e777084899f8c6f5c82ca681734a",
+      "s": 1238
+    },
+    {
       "p": "src/lib/__tests__/search-index-cache.test.ts",
       "h": "722637dcb056ef74388855e62ddaf645d2155204f90db95100b647bfd6673050",
       "s": 8744
@@ -11627,8 +11632,8 @@
     },
     {
       "p": "src/lib/catalogue-selection.ts",
-      "h": "a08a62ac6f737d0cd2add17be3d9316044693c4e21bad9abf869ad9985bddf10",
-      "s": 2684
+      "h": "11b6fadbd321913fde6ed2b3f58ceb08203587d260fb040c5cb9a056f9ac9f9a",
+      "s": 3612
     },
     {
       "p": "src/lib/catalogue-snapshot.ts",
@@ -12392,8 +12397,8 @@
     },
     {
       "p": "src/lib/product-search-relevance.ts",
-      "h": "d584bb76f20ba34691c621f017cbea0eafe060d09e308b5166a7faebd34644e7",
-      "s": 38726
+      "h": "45c7c88666575de98f34aad7d74de5e8223790d63e4c59e1da002b46fb998863",
+      "s": 40322
     },
     {
       "p": "src/lib/product-write-validation.ts",
@@ -12542,8 +12547,8 @@
     },
     {
       "p": "src/lib/search-relax.ts",
-      "h": "be3fc122ceabc880c85b7d770efcb0757740da5e179e2a5b12f15c1f201b3fb5",
-      "s": 4570
+      "h": "188cba8912acad9093ae7c6032f536fa902f66a5bae524c8c2bed7a9c4035ed8",
+      "s": 4643
     },
     {
       "p": "src/lib/search-response.ts",
