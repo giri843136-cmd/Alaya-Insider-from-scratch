@@ -22,8 +22,19 @@ export const SUPPLIER_PERMISSIONS: ReadonlyArray<{
 }> = [
   {
     host: 'cdn.shopify.com',
-    supplier: 'ChicMe',
-    permission: 'Owner confirmed the brand permits use of its product images (2026-12-03).',
+    supplier: 'ChicMe, STRCH and World of Asaya',
+    permission:
+      'ChicMe: owner confirmed the brand permits use of its product images (2026-12-03). STRCH and World of Asaya: joined through the Cuelinks publisher account; owner confirmed 2027-01-02.',
+  },
+  {
+    host: 'static.kamaayurveda.com',
+    supplier: 'Kama Ayurveda',
+    permission: 'Joined through the Cuelinks publisher account; owner confirmed use of its product photos 2027-01-02.',
+  },
+  {
+    host: 'img.forestessentialsindia.com',
+    supplier: 'Forest Essentials',
+    permission: 'Joined through the Cuelinks publisher account; owner confirmed use of its product photos 2027-01-02.',
   },
   {
     host: 'assets.ajio.com',

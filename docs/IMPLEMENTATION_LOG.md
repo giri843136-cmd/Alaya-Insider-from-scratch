@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 2027-01-02 · Supplier photo permissions
+
+The owner confirmed that photos from four brands joined through Cuelinks may be used. Added the image hosts for Kama Ayurveda and Forest Essentials, and recorded STRCH and World of Asaya against the Shopify host already on the list. Photos are copied to this site on import.
+
 ## 2027-01-02 · Phone shopping path
 
 The analytics choice bar covered the docked buy bar for every first-time visitor. The buy bar now sits above it, shows while the real button is off screen, and opens the same tracked link when a product has one shop. Image frames are white, "dress" no longer returns watches, and a seasonal announcement shows only in its season. No database, media or affiliate-parameter change. Full Jest: 3,976 passed before the identity bake; the 2 identity checks pass after it. Chromium at 320, 390, 768 and 1440px: one tap opens one tab and sends one click record. Rollback: revert the merge.
