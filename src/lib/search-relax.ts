@@ -12,7 +12,7 @@
  */
 export interface RelaxedQuery { term: string; dropped: string }
 
-const SIZE = /\b(?:(?:size|uk|us|eu)\s*\d{1,2}(?:\.\d)?|\d+(?:\.\d+)?\s*-?\s*(?:inch(?:es)?|in|cm|mm|ml|ltr|litres?|liters?|l|kg|g|gm|w|watts?)|size\s+(?:xs|s|m|l|xl|xxl|xxxl)|xxs|xs|xl|xxl|xxxl|plus size|free size)\b/gi;
+const SIZE = /\b(?:(?:size|uk|us|eu)\s*\d{1,2}(?:\.\d)?|\d+(?:\.\d+)?\s*-?\s*(?:inch(?:es)?|in|cm|mm|ml|ltr|litres?|liters?|l|kg|g|gm|w|watts?)|size\s+(?:xs|s|m|l|xl|xxl|xxxl)|xxs|xs|xl|xxl|xxxl|(?:king|queen|double|single|plus|free)(?:\s+bed)?\s+size|size\s+(?:king|queen|double|single))\b/gi;
 const AGE = /\b(?:for\s+)?\d{1,2}\s*(?:-|to)?\s*\d{0,2}\s*(?:years?|yrs?|months?)(?:\s*olds?)?\b/gi;
 const FILLER = /\b(?:best|good|nice|cheap|cheapest|affordable|latest|new|trendy|stylish|top|popular|branded|buy|shop|online|india|price|prices|with price|offer|offers|sale)\b/gi;
 const CLAUSE = /\s+(?:for|with|without|that|which|to|in)\s+.+$/i;

@@ -3,9 +3,24 @@ import { withCheckedPrices } from './checked-price';
 import getDb from './db';
 import { railProduct } from './rail-product';
 
+/** The ordered pools cost about 4 ms per department at 20,000 products, on every
+ * homepage view. Five minutes is well inside how often a retailer feed changes. */
+const POOL_MS = 5 * 60_000;
+const pools = new Map<string, { at: number; rows: unknown[] }>();
+function pooled<T>(id: string, load: () => T[]): T[] {
+  if (process.env.NODE_ENV === 'test') return load();
+  const hit = pools.get(id);
+  if (hit && Date.now() - hit.at < POOL_MS) return hit.rows as T[];
+  const rows = load();
+  pools.set(id, { at: Date.now(), rows });
+  return rows;
+}
+
 type Department = {id:string; name:string; slug:string; isEmpty?:boolean};
 
-// One small candidate pool per department. Keep the original admin order,
+// Products with our own written recommendation come first, then those added by
+// hand from a brand's store, then the newest; the old query took whichever rows
+// the database returned first. One small candidate pool per department. Keep the original admin order,
 // skip rows already used by a home rail and never surface an empty category.
 export function departmentSelection(departments: Department[], reserved: Set<string>) {
   const db=getDb();
@@ -22,12 +37,14 @@ export function departmentSelection(departments: Department[], reserved: Set<str
     AND COALESCE(p.primary_image,'')<>'' AND TRIM(p.name)<>''
     AND ((p.india_active=1 AND COALESCE(p.india_affiliate_url,'')<>'')
     OR (p.global_active=1 AND COALESCE(p.global_affiliate_url,'')<>''))
+  ORDER BY CASE WHEN COALESCE(p.why_we_recommend,'')<>'' THEN 0 ELSE 1 END,
+    CASE WHEN COALESCE(p.sync_source,'')='' THEN 0 ELSE 1 END, p.published_at DESC, p.id
   LIMIT 12`);
   const seen=new Set(reserved);
   const picks=[];
   for(const dept of departments){
     if(dept.isEmpty)continue;
-    const pool=query.all(dept.id) as Array<Parameters<typeof railProduct>[0] & {subcategory_name?: string}>;
+    const pool=pooled(dept.id, () => query.all(dept.id) as Array<Parameters<typeof railProduct>[0] & {subcategory_name?: string}>);
     // Keep thin listings accessible in the catalogue. A featured department
     // should have enough shoppable options for a four-item comparison.
     if (pool.length < 4) continue;

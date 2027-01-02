@@ -167,10 +167,10 @@ async function handleSearch(req: NextRequest, term?: string, size?: number) {
     LEFT JOIN brands b ON p.brand_id = b.id
     WHERE ${exactText.sql}
       AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
-    ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? ESCAPE '!' THEN 1
-      WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, ${SEARCH_PHOTO_ORDER}, p.published_at DESC, p.id ASC
+    ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN (' ' || p.name) LIKE ? ESCAPE '!' THEN 1
+      WHEN b.name LIKE ? ESCAPE '!' THEN 2 WHEN p.name LIKE ? ESCAPE '!' THEN 3 ELSE 4 END, ${SEARCH_PHOTO_ORDER}, p.published_at DESC, p.id ASC
     LIMIT ${limit}
-  `).all(...productParams,...filter.params,q,s,s);
+  `).all(...productParams,...filter.params,q,'% '+s.slice(1),s,s);
 
   // The UI's sentence ("No exact match — showing close matches") is about the
   // PRODUCT set: a perfectly exact product search must never be labelled fuzzy

@@ -11,6 +11,7 @@
 import { boundedDamerauLevenshtein, foldQueryWords, foldWords, parseQuery } from './fuzzy-match';
 
 const TYPES: readonly (readonly string[])[] = [
+  ['ring','rings'], ['heel','heels','stiletto','stilettos'], ['bedsheet','bedsheets','bed sheet','bed sheets','bed linen'], ['toy','toys'], ['curtain','curtains'], ['anklet','anklets'], ['sunglasses','sunglass'], ['jumpsuit','jumpsuits'], ['sweater','sweaters','pullover','pullovers'],
   ['lamp','lamps'], ['pillow','pillows'], ['puzzle','puzzles'], ['doll','dolls'],
   ['thermometer','thermometers'], ['massager','massagers'], ['helmet','helmets'], ['tyre','tyres','tire','tires'],
   ['paintbrush','paintbrushes'], ['scissors'], ['drill bit','drill bits'], ['drill','drills'], ['screwdriver','screwdrivers'],
@@ -126,7 +127,17 @@ const DEVICE_ADDONS = 'bag bags backpack backpacks wallet wallets sleeve sleeves
 const device = (extra = '', categoryNames: string[] = []): TypeRule => ({
   excluded: extra ? [...DEVICE_ADDONS, ...extra.split(' ')] : DEVICE_ADDONS, categoryNames,
 });
+/** Garments whose titles mention another garment, a trim or a finish. */
+const OTHER_GARMENTS = ['dress','dresses','skirt','skirts','jacket','jackets','coat','coats','jumpsuit','jumpsuits','romper','rompers','sweater','sweaters','blazer','blazers','blouse','blouses','swimsuit','bikini','tankini'];
 const TYPE_RULES: Record<string, TypeRule> = {
+  // 2027-01-02, measured live: 'heels' led with suitcases on '8 Wheels', 'ring'
+  // with sweaters that have a metal ring trim, 'jeans' with denim skirts and
+  // 't shirt' with midi dresses.
+  ring: {excluded: [...OTHER_GARMENTS,'top','tops','set','sets','leggings','shirt','shirts','bra','pants','trousers','shorts','camisole','ring light','ring lights','key ring','ring holder','ring stand','ring box','spaghetti'], categoryNames: []},
+  heel: {excluded: ['heel pad','heel pads','heel cushion','heel cream','heel balm','heel socks','sock','socks','cracked heel','cracked heels'], categoryNames: []},
+  jean: {excluded: [...OTHER_GARMENTS,'shorts','short','shirt','shirts','top','tops','vest','bag','bags','belt'], categoryNames: []},
+  tshirt: {excluded: [...OTHER_GARMENTS,'lounge','pajama','pajamas','pyjama','pyjamas','nightwear'], categoryNames: []},
+  toy: {excluded: ['toy box','toy storage','toy organizer','toy organiser','dress','dresses','shirt','shirts','tshirt','tshirts'], categoryNames: []},
   // The literal item noun is required. Category labels are deliberately NOT
   // admitted as alternative product evidence: each of these shelves also
   // contains other product classes and compatibility accessories.
