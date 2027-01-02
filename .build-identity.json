@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "57809528774872f3549774e4fd331647f9474c24",
+  "commit": "d73fad54a015a7e136a1d1c838c65fa6fe55fabb",
   "branch": "fix/mobile-buy-path-20270102",
-  "committedAt": "2027-01-02T12:07:27+05:30",
+  "committedAt": "2027-01-02T12:29:45+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T06:37:28.440Z",
+  "generatedAt": "2027-01-02T06:59:47.252Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2568,
-  "digest": "b1c42f321e460b45a57d4f00934e8024db22122b245e356d3db5ee8b51c9f01f",
+  "digest": "6f84e1e0f8a4027b77919ae35ad890f4e675fc56178e4f01b2b6b4fb2fad0652",
   "files": [
     {
       "p": ".env.example",
@@ -767,8 +767,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "f5e94b3f65894e07c9e9d6b3ed6b078633593fb9f5304789192502f7be46b209",
-      "s": 48214
+      "h": "15868a61f32fd7467bf66fa98db9d7a55c740f2ee98e9da1df5f85c6a451a9a7",
+      "s": 48535
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -12622,8 +12622,8 @@
     },
     {
       "p": "src/lib/supplier-permissions.ts",
-      "h": "72fcb00eb08a8f088d49a16d6bdeae834193019d5dadd32e206b8c437c59a3ac",
-      "s": 2552
+      "h": "dea169c45f5700d2d7afc1377b497b1096446e856dd52c6091faa74f4caec79f",
+      "s": 3097
     },
     {
       "p": "src/lib/supplier-photo-evidence-snapshot.ts",
