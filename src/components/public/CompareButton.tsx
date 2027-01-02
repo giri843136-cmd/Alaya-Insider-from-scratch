@@ -2,6 +2,7 @@
 
 import { useListWarning } from './useListWarning';
 import { isCompareTemporary } from '@/lib/compare-basket';
+import { recordListAction } from '@/lib/shopping-metrics';
 import { useEffect, useState } from 'react';
 import { COMPARE_LIMIT, isComparing, subscribeCompare, toggleCompare } from '@/lib/compare-basket';
 
@@ -48,6 +49,7 @@ export default function CompareButton({ product, variant = 'card', className = '
     }
     if (isCompareTemporary()) warn('Browser storage unavailable. Comparison changes will be lost on refresh.');
     setOn(result.added);
+    if (result.added) recordListAction('add_to_compare', product.slug);
     setAnnouncement(!result.added ? 'Removed from your comparison' : 'Added to your comparison');
   };
 

@@ -9,6 +9,9 @@ import Breadcrumbs from '@/components/public/Breadcrumbs';
 import ProductCard from '@/components/public/ProductCard';
 import { enrichProductsWithLivePrice } from '@/lib/amazon-price';
 import { resolveVisitorStore } from '@/lib/geo';
+import { getCspNonce } from '@/lib/csp-nonce';
+import { brandDescription, brandSummary, brandTitle } from '@/lib/brand-summary';
+import { collectionPageNode, breadcrumbNode, getSiteIdentity, jsonLdGraph, safeJsonLd } from '@/lib/structured-data';
 
 // Geo-aware rendering (visitor store) requires per-request evaluation.
 export const dynamic = 'force-dynamic';
@@ -22,18 +25,18 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const db = getDb();
   const brand = db.prepare('SELECT * FROM brands WHERE slug = ?').get(slug) as any;
   if (!brand) return { title: 'Brand Not Found' };
-  const liveProduct = db
-    .prepare("SELECT 1 FROM products WHERE brand_id = ? AND status = 'published' AND deleted_at IS NULL LIMIT 1")
-    .get(brand.id);
+  const summary = brandSummary(brand.id, db);
+  const title = brandTitle(brand.name, summary);
+  const description = brandDescription(brand.name, brand.description, summary);
   return {
-    ...(!liveProduct ? { robots: { index: false, follow: true } } : {}),
-    title: `${brand.name} — Alaya Insider`,
-    description: brand.description || `Curated ${brand.name} picks on Alaya Insider.`,
+    ...(!summary.total ? { robots: { index: false, follow: true } } : {}),
+    title,
+    description,
     ...canonicalMeta(`/brand/${slug}`),
     ...ogMeta({
       path: `/brand/${slug}`,
-      title: `${brand.name} — Alaya Insider`,
-      description: brand.description || `Curated ${brand.name} picks on Alaya Insider.`,
+      title,
+      description,
       rowImage: brand.logo,
     }),
   };
@@ -46,10 +49,8 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   const brand = db.prepare('SELECT * FROM brands WHERE slug = ?').get(slug) as any;
   if (!brand) notFound();
 
-  const total = Number((db.prepare(`
-    SELECT COUNT(*) AS total FROM products
-    WHERE brand_id = ? AND status = 'published' AND deleted_at IS NULL
-  `).get(brand.id) as {total: number | string}).total);
+  const summary = brandSummary(brand.id, db);
+  const { total } = summary;
   const rawProducts = db.prepare(`
     SELECT p.*, b.name as brand_name, b.slug as brand_slug, c.name as category_name
     FROM products p LEFT JOIN brands b ON p.brand_id = b.id LEFT JOIN categories c ON p.category_id = c.id
@@ -62,8 +63,23 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
   const geo = resolveVisitorStore(hdrs);
   const products = (await enrichProductsWithLivePrice(rawProducts as any[], geo.store)).map(listingPhoto(db));
 
+  const nonce = await getCspNonce();
+  const path = `/brand/${brand.slug}`;
+  const trail = [{ label: 'Home', href: '/' }, { label: 'Brands', href: '/brands' }, { label: brand.name }];
+  const jsonLd = jsonLdGraph([
+    breadcrumbNode(path, trail),
+    collectionPageNode(getSiteIdentity(), {
+      path,
+      name: brand.name,
+      description: brandDescription(brand.name, brand.description, summary),
+      breadcrumbs: trail,
+      products: products.map((p: any) => ({ slug: p.slug, name: p.name })),
+    }),
+  ]);
+
   return (
     <div className="max-w-content mx-auto px-4 sm:px-6 py-8">
+      {products.length > 0 && <script nonce={nonce} type="application/ld+json" dangerouslySetInnerHTML={{ __html: safeJsonLd(jsonLd) }} />}
       <Breadcrumbs items={[{ label: 'Brands', href: '/brands' }, { label: brand.name }]} />
       <header className="mb-9 max-w-2xl">
         <span className="section-eyebrow">The brand</span>
@@ -76,6 +92,20 @@ export default async function BrandPage({ params }: { params: Promise<{ slug: st
         <p className="mt-4 text-[11.5px] text-ink-muted/80">
           {total > 24 ? 'Showing 24 of ' : ''}{total} {total === 1 ? 'product' : 'products'}
         </p>
+        {summary.departments.length > 1 && (
+          <nav aria-label={`${brand.name} by department`} className="mt-5 flex flex-wrap gap-2">
+            {summary.departments.slice(0, 8).map((d) => (
+              <Link
+                key={d.slug}
+                prefetch={false}
+                href={`/products?brand=${encodeURIComponent(brand.slug)}&category=${encodeURIComponent(d.slug)}`}
+                className="inline-flex min-h-10 items-center rounded-full border border-line bg-white px-4 text-[13px] text-ink transition hover:border-line-strong hover:text-accent"
+              >
+                {d.name} ({d.count})
+              </Link>
+            ))}
+          </nav>
+        )}
       </header>
       {products.length === 0 ? (
         <BrandEmptyState db={db} brand={brand} />

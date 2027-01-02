@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 2027-01-02 · Brand pages, empty searches and shopper actions
+
+Base 8ed6893. Brand facts, structured data and event privacy are covered by brand-summary.test.ts and shopping-metrics.test.ts.
+
 ## 2027-01-02 · Pre-deploy copy retention
 
 Base 0a1aab2. Retention cases cover unset and invalid settings, newest-first selection, unrelated files and an unverified new copy. Run on disposable directories only.
