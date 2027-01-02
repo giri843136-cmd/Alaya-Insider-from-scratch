@@ -169,7 +169,8 @@ const TYPE_RULES: Record<string, TypeRule> = {
   'power bank': {excluded: ['case','cases','pouch','pouches','cover','covers','holder','holders','organizer','organiser','backpack','backpacks','trolley','suitcase','bag','bags'], categoryNames: []},
   suitcase:{excluded:['cover','covers','strap','straps','tag','tags'],categoryNames:[]},
   candle:{excluded:['holder','holders','stand','stands'],categoryNames:[]},
-  dress: {excluded: ['shoes','pants','socks','material','materials','trousers'], categoryNames: []},
+  // 'Dress' is also a watch style: two Guess 'Dress Analog Watch' rows led this search.
+  dress: {excluded: ['watch','watches','shoes','pants','socks','material','materials','trousers'], categoryNames: []},
   phone: device('headphones earbuds sling strap tripod cardholder adapter', ['smartphones','mobile phones','cell phones']),
   tablet: device('tableware keyboard supplement supplements', ['tablets & ipads']),
   tv: device('unit units cabinet cabinets console consoles shelf rack remote trolley wall', ['televisions']),

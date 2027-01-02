@@ -53,6 +53,24 @@ const subscribe = (onChange: () => void) => {
   };
 };
 
+/**
+ * The bar is fixed to the bottom edge, where the product page also docks its
+ * buy bar. Publishing the height lets that bar sit above this one; without it
+ * every first-time visitor had the shopping button covered (2027-01-02).
+ */
+function publishBarHeight(node: HTMLDivElement | null) {
+  if (!node) return;
+  const root = document.documentElement;
+  const write = () => root.style.setProperty('--consent-bar-h', `${node.offsetHeight}px`);
+  write();
+  const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(write);
+  observer?.observe(node);
+  return () => {
+    observer?.disconnect();
+    root.style.removeProperty('--consent-bar-h');
+  };
+}
+
 export default function ConsentAnalytics({ gaId, nonce }: { gaId: string; nonce?: string }) {
   const choice = useSyncExternalStore<Choice>(subscribe, read, () => 'unknown');
 
@@ -80,6 +98,7 @@ export default function ConsentAnalytics({ gaId, nonce }: { gaId: string; nonce?
 
       {choice === 'unknown' && (
         <div
+          ref={publishBarHeight}
           role="dialog"
           aria-label="Analytics choice"
           className="fixed inset-x-0 bottom-0 z-50 border-t border-[#ded5c9] bg-[#fffdf9] px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"

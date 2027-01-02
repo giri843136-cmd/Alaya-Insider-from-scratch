@@ -746,7 +746,7 @@ body .storefront .storefront-rail .shop-band-head svg{display:none}
 body .storefront .shop-window .container-page>div:first-child{align-items:center}
 body .storefront .shop-window .container-page>div:first-child>a{display:inline-flex;font-size:13px}
 body .storefront .rail-card {position:relative;background:#fffdf9;padding:9px;border:1px solid var(--card-line);border-radius:14px;height:100%;color:var(--ink)}
-body .storefront .rail-card .aspect-square{border-radius:10px;background:#f4f0ea}
+body .storefront .rail-card .aspect-square{border-radius:10px;background:#fff}
 body .storefront .rail-card .aspect-square img{object-fit:contain}
 body .storefront .rail-card .rail-dept{display:block;font:600 10px/1.45 var(--font-sans);text-transform:uppercase;letter-spacing:.09em;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;color:#765738;margin:14px 3px 0}
 body .storefront .rail-card h3 {font:520 14px/1.35 var(--font-sans);margin:6px 3px}
@@ -775,7 +775,7 @@ body .storefront #buy a[data-store]:hover .mt-3\.5 {background:#67462d}
 body .storefront .product-notes .source-note{font-size:13px;line-height:1.5;color:#785734;border-left:2px solid #c6a47b;padding:3px 12px}
 body .storefront .product-notes>p:first-child{margin-top:0}
 body .storefront .product-notes p{overflow-wrap:anywhere}
-body .storefront .product-detail .gallery-frame{background:#f4eee4}
+body .storefront .product-detail .gallery-frame{background:#fff}
 @media(min-width:1024px){
 body .storefront .product-overview{grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:4vw}
 body .storefront .product-photos{grid-column:1;grid-row:1/4;top:134px}
@@ -903,4 +903,15 @@ body .storefront .nav-shift { display: none; }
     font: 24px/1 var(--font-sans);
   }
   body .storefront .nav-shift:hover { background: #f2e7d8; }
+}
+
+/* 2027-01-02: retailer photographs are white, so a beige mat drew a white tile
+   inside every frame. On phones the last crumb repeated the title below it. */
+body .storefront .shop-card .media-zoom.aspect-square{background:#fff}
+@media(max-width:639px){
+body .storefront .product-detail nav[aria-label="Breadcrumb"] li:last-child{display:none}
+body .storefront .product-detail nav[aria-label="Breadcrumb"]{margin-bottom:12px}
+}
+@media(max-width:1023px){
+body .storefront .product-detail{padding-bottom:calc(6rem + var(--consent-bar-h,0px) + env(safe-area-inset-bottom))}
 }

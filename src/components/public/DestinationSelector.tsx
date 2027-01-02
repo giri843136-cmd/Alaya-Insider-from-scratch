@@ -216,6 +216,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
           )}
           <p className="text-[12px] text-ink-muted mt-1 leading-relaxed">{honestPriceNote}</p>
           <div
+            data-buy-action
             className={
               isPrimary
                 ? 'mt-3.5 inline-flex items-center gap-1.5 px-5 py-2 bg-accent text-white text-[13px] font-medium rounded-lg group-hover:bg-accent-light transition-colors'

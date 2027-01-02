@@ -25,6 +25,7 @@ import { getChrome } from '@/lib/chrome';
 import { attachPromotable, gateHeroSlides, getLiveCategoryIndex } from '@/lib/category-promotion';
 import { PARKED_ANCHOR } from '@/lib/taxonomy-v1';
 import { trendingSubtitle } from '@/lib/trending-subtitle';
+import { announcementInSeason } from '@/lib/announcement-season';
 
 // TASK 7+8: home self-canonicalizes; og.url mirrors it and og.title is the full
 // site identity (not the bare name). og:image = site default IFF the owner
@@ -278,7 +279,7 @@ export default async function HomePage() {
         <Showroom departments={departments} />
 
         {/* Announcement — a slim strip, the way a storefront opens. */}
-        {announcementVisible && announcementText && (
+        {announcementVisible && announcementText && announcementInSeason(announcementText) && (
           <div className="bg-forest-deep text-center text-white">
             <p className="container-page flex items-center justify-center gap-2 py-2 text-[12px] tracking-[0.01em] text-white/90">
               <span aria-hidden="true" className="hidden h-1 w-1 shrink-0 rounded-full bg-gold sm:block" />
