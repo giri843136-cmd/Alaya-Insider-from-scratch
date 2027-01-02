@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "9286f467bd922ee8f3839d83049625bd1ea43a91",
+  "commit": "b79e47942d9310b3027465f0ca1c378bcd16e6ae",
   "branch": "main",
-  "committedAt": "2027-01-02T15:54:37+05:30",
+  "committedAt": "2027-01-02T16:05:02+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T10:24:37.921Z",
+  "generatedAt": "2027-01-02T10:35:03.041Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2569,
-  "digest": "5b68c25578456466db8a31bb40b737f74185be9b6652b14e98038eb33b175cb2",
+  "fileCount": 2571,
+  "digest": "bdc3abc5580ea690f151da9079271955319298242f1cceea3f73b70af5cc600a",
   "files": [
     {
       "p": ".env.example",
@@ -8667,8 +8667,13 @@
     },
     {
       "p": "src/app/robots.txt/route.ts",
-      "h": "beaf11ef1b341116915625b995e7ca477c826927f87f63dc79d465546955c898",
-      "s": 2030
+      "h": "1a7f28b018cf7eca290903944fdd387346ff18f83f1658e542b6e25959dd919f",
+      "s": 2075
+    },
+    {
+      "p": "src/app/sitemap-best.xml/route.ts",
+      "h": "1be3beb0e9155b86e8608c4796045631cc01ebc6ff8fb0c758e96fcc7e5ec7fd",
+      "s": 1449
     },
     {
       "p": "src/app/sitemap-buying-guides.xml/route.ts",
@@ -10814,6 +10819,11 @@
       "p": "src/lib/__tests__/shopping-release.test.ts",
       "h": "7328070d76a84661f664f454d8e48f566382d419342b89715aa3651903064065",
       "s": 9040
+    },
+    {
+      "p": "src/lib/__tests__/sitemap-best.test.ts",
+      "h": "957d7e06889be8e69ce71aca81f481d4712440371140f0f926951a36c36fd1a1",
+      "s": 1241
     },
     {
       "p": "src/lib/__tests__/slash-tombstone.contract.test.ts",
