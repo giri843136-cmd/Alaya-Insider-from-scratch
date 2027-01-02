@@ -40,8 +40,10 @@ repairs in this change.
    last product is unpublished, and reappears on the next request.
 
 2. **Partial indexes** (`src/lib/schema.ts`) — `idx_products_live_category`,
-   `_subcategory`, `_brand`, `_created`, `_updated`: each covers only live published rows,
+   `_subcategory`, `_brand`, `_newest`, `_listing`, `_editors`, `_clicked`, `_slug`, `_updated`: each covers only live published rows,
    so the catalogue's own queries are index-only instead of sorting the whole table.
+   Do not add a plain `products(status)` index: SQLite prefers it to all of these and
+   then reads every live row (`live-catalogue-indexes.guard.test.ts`).
 
 3. **Sitemap that can grow** (`src/lib/sitemap-xml.ts`, `src/app/sitemap.xml/route.ts`,
    `src/app/sitemap/[id]/route.ts`, `src/lib/sitemap-entries.ts`).

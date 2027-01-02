@@ -1,5 +1,8 @@
 # Test results — ALAYA INSIDER
 
+## 2027-01-02 · Live catalogue indexes
+
+Base 8ed6893. Query plans are asserted on a disposable database, including an upgrade from the previous index set and a second start-up.
 ## 2027-01-02 · Brand pages, empty searches and shopper actions
 
 Base 8ed6893. Brand facts, structured data and event privacy are covered by brand-summary.test.ts and shopping-metrics.test.ts.

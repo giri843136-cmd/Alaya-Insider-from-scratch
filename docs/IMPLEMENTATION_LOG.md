@@ -1,5 +1,8 @@
 # Implementation log — ALAYA INSIDER
 
+## 2027-01-02 · Live catalogue indexes
+
+Removed the plain status index that stopped SQLite using the partial live indexes, and matched index order to the storefront sorts. Measured on a copy of the live database of 20,311 products: department check on every page 95 ms to about 4 ms, homepage department picks 478 ms to about 6 ms, fashion list 109 ms to under 1 ms, page 401 of fashion 288 ms to about 35 ms. Text search is unchanged. The admin draft count rises from under 1 ms to about 70 ms. The write-ahead log is now cut back to 64 MB after large writes. No product data changes. Rollback: redeploy the previous commit, which recreates its own indexes at start-up.
 ## 2027-01-02 · Brand pages, empty searches and shopper actions
 
 Brand pages now state their live product count and departments in the title and description, link to each department and publish CollectionPage data for the products shown. A search with no results offers departments that hold products. Consented analytics now records add_to_wishlist, add_to_compare and newsletter_request, which means a form was accepted and not that a subscription was confirmed. No product, link or attribution change.

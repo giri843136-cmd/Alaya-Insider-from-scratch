@@ -140,6 +140,9 @@ export function getDb(): Database.Database {
     db = new Database(dbPath);
     trackTestDb(db, dbPath);
     db.pragma('journal_mode = WAL');
+    // Give disk back after a large import. Without a limit the write-ahead log
+    // keeps its largest size for ever: it held 620 MB on the live host.
+    db.pragma('journal_size_limit = 67108864');
     db.pragma('foreign_keys = ON');
     db.pragma('busy_timeout = 5000');
     // Memory tuning for constrained hosting (shared hosting / small VPS):
