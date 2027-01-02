@@ -19,6 +19,13 @@ export function parseBudget(query: string, store: 'in' | 'us' = 'in'): SearchBud
   return { term, amount, currency, operator };
 }
 
+/**
+ * How old a checked price may be and still decide whether a product fits a
+ * budget. It was 24 hours, so one late retailer feed emptied every "under ₹…"
+ * search on the site. The page states this window beside the results.
+ */
+export const BUDGET_PRICE_DAYS = 7;
+
 export function budgetFilter(budget: SearchBudget | null, now = Date.now()) {
   if (!budget) return { sql: '', params: [] };
   const stamp = (time: number) => new Date(time).toISOString().slice(0,19).replace('T',' ');
@@ -27,6 +34,6 @@ export function budgetFilter(budget: SearchBudget | null, now = Date.now()) {
     sql: `p.current_price > 0 AND UPPER(p.currency) = ? AND p.current_price ${comparison} ?
       AND REPLACE(SUBSTR(p.price_updated_at,1,19),'T',' ') BETWEEN ? AND ?
       AND COALESCE(p.availability,'') <> 'out_of_stock'`,
-    params: [budget.currency, budget.amount, stamp(now - 86400000), stamp(now)],
+    params: [budget.currency, budget.amount, stamp(now - BUDGET_PRICE_DAYS * 86400000), stamp(now)],
   };
 }

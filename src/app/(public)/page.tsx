@@ -274,6 +274,60 @@ export default async function HomePage() {
             <ProductRail title="Explore the collection" href="/products" linkLabel="Shop all" products={picks} />
           </div>
         )}
+        {/* 2027-01-02: products and guides first, inspiration after. Trending and the
+            guides sat eight phone screens down, below two style galleries. */}
+        {/* 02 — Trending: the curated product rail. */}
+        {sMap['trending']?.is_visible === 1 && trendingProducts.length > 0 && (
+          <div className="mt-4" data-reveal>
+            <ProductRail
+              title={sMap['trending'].title}
+              subtitle={trendingSubtitleText || undefined}
+              href="/products?trending=true"
+              linkLabel="Shop trending"
+              products={trendingProducts.map(railProduct)}
+            />
+          </div>
+        )}
+
+        {/* 05 — Guides: one card row. */}
+        {sMap['guides']?.is_visible === 1 && (articles as any[]).length > 0 && (
+          <section className="container-page pt-5 pb-2 sm:pt-7" data-reveal>
+            <BandHead
+              title={sMap['guides'].title}
+              subtitle={sMap['guides'].content?.subtitle || undefined}
+              href="/journal"
+              linkLabel="All guides"
+            />
+            <div className="swipe-row swipe-wide gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {(articles as any[]).map((a, i) => (
+                <Link
+                  key={a.id}
+                  href={`/journal/${a.slug}`}
+                  className="shop-card group !p-3"
+                  data-reveal
+                  style={{ '--reveal-delay': `${Math.min(i, 5) * 60}ms` } as React.CSSProperties}
+                >
+                  <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-lg bg-[#eae4da]">
+                    {a.featured_image
+                      ? <Image unoptimized={isLinkedSupplierImage(a.featured_image)} referrerPolicy="no-referrer" src={a.featured_image} alt={a.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="h-full w-full object-cover" loading="lazy" />
+                      : <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />}
+                  </div>
+                  <div className="flex flex-1 flex-col px-1 pb-1 pt-2.5">
+                    <div className="flex items-center gap-2">
+                      {a.category_name && <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-warm">{a.category_name}</p>}
+                      {a.reading_time ? <p className="text-[10.5px] text-ink-muted/70">· {a.reading_time} min read</p> : null}
+                    </div>
+                    <h3 className="mt-1 line-clamp-2 text-[14px] font-semibold leading-snug text-[#0f1111] group-hover:underline">{a.title}</h3>
+                    <span className="mt-auto pt-2.5 text-[11.5px] font-semibold text-[#0f1111]">Read the guide <span aria-hidden="true">›</span></span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+          </section>
+        )}
+
+        <RecentlyViewed />
+
         <div className="container-page"><PersonalRail/></div>
         {departments.some(d=>d.slug==='fashion') && <StudioFashion />}
         <Showroom departments={departments} />
@@ -294,31 +348,9 @@ export default async function HomePage() {
           </div>
         )}
 
-        <nav className="container-page discovery-links" aria-label="Explore Alaya Insider">
-          <Link href="/categories"><strong>Browse departments</strong><span>Find your next discovery</span></Link>
-          <Link href="/products"><strong>Shop the catalogue</strong><span>Explore curated products</span></Link>
-          <Link href="/compare"><strong>Compare your picks</strong><span>Make a considered choice</span></Link>
-          <Link href="/saved"><strong>Your saved items</strong><span>Keep favourites close</span></Link>
-        </nav>
+        {mostClickedProducts.length > 0 && <div className="mt-4"><ProductRail title="Popular with readers" href="/products?sort=popular" linkLabel="Browse popular products" products={mostClickedProducts.map(railProduct)} /></div>}
 
         <div className="container-page"><BuyingGuideLinks /></div>
-
-        <RecentlyViewed />
-
-        {/* 02 — Trending: the curated product rail. */}
-        {sMap['trending']?.is_visible === 1 && trendingProducts.length > 0 && (
-          <div className="mt-4" data-reveal>
-            <ProductRail
-              title={sMap['trending'].title}
-              subtitle={trendingSubtitleText || undefined}
-              href="/products?trending=true"
-              linkLabel="Shop trending"
-              products={trendingProducts.map(railProduct)}
-            />
-          </div>
-        )}
-
-        {mostClickedProducts.length > 0 && <div className="mt-4"><ProductRail title="Popular with readers" href="/products?sort=popular" linkLabel="Browse popular products" products={mostClickedProducts.map(railProduct)} /></div>}
 
         <details className="studio-index">
           <summary>Explore all categories and subcategories</summary>
@@ -439,43 +471,6 @@ export default async function HomePage() {
             <div className="grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-2 lg:grid-cols-3">
               {(collections as any[]).map((c: any, index: number) => (
                 <CollectionCard key={c.id} collection={c} index={index} delayMs={Math.min(index, 5) * 60} />
-              ))}
-            </div>
-          </section>
-        )}
-
-        {/* 05 — Guides: one card row. */}
-        {sMap['guides']?.is_visible === 1 && (articles as any[]).length > 0 && (
-          <section className="container-page pt-5 pb-2 sm:pt-7" data-reveal>
-            <BandHead
-              title={sMap['guides'].title}
-              subtitle={sMap['guides'].content?.subtitle || undefined}
-              href="/journal"
-              linkLabel="All guides"
-            />
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {(articles as any[]).map((a, i) => (
-                <Link
-                  key={a.id}
-                  href={`/journal/${a.slug}`}
-                  className="shop-card group !p-3"
-                  data-reveal
-                  style={{ '--reveal-delay': `${Math.min(i, 5) * 60}ms` } as React.CSSProperties}
-                >
-                  <div className="media-zoom relative aspect-[16/10] overflow-hidden rounded-lg bg-[#eae4da]">
-                    {a.featured_image
-                      ? <Image unoptimized={isLinkedSupplierImage(a.featured_image)} referrerPolicy="no-referrer" src={a.featured_image} alt={a.title} fill sizes="(max-width: 768px) 100vw, 33vw" className="h-full w-full object-cover" loading="lazy" />
-                      : <EditorialCover label={a.category_name || 'The Journal'} index={i + 1} />}
-                  </div>
-                  <div className="flex flex-1 flex-col px-1 pb-1 pt-2.5">
-                    <div className="flex items-center gap-2">
-                      {a.category_name && <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-warm">{a.category_name}</p>}
-                      {a.reading_time ? <p className="text-[10.5px] text-ink-muted/70">· {a.reading_time} min read</p> : null}
-                    </div>
-                    <h3 className="mt-1 line-clamp-2 text-[14px] font-semibold leading-snug text-[#0f1111] group-hover:underline">{a.title}</h3>
-                    <span className="mt-auto pt-2.5 text-[11.5px] font-semibold text-[#0f1111]">Read the guide <span aria-hidden="true">›</span></span>
-                  </div>
-                </Link>
               ))}
             </div>
           </section>

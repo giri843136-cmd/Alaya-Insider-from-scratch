@@ -9,11 +9,11 @@ import { renderUrlset } from '@/lib/sitemap-xml';
  * The main sitemap is unchanged. */
 export const dynamic = 'force-dynamic';
 
-const BRAND_LINKS = ['%linksredirect.com%', '%campaign_id=10125&%', '%campaign_id=11241&%', '%campaign_id=12979&%', '%campaign_id=13524&%'];
+const BRAND_LINKS = ['%linksredirect.com%', '%campaign_id=10125&%', '%campaign_id=11241&%', '%campaign_id=12979&%', '%campaign_id=13524&%', '%naiawork.com/g/%'];
 
 export function GET() {
   ensureDbReady();
-  const where = BRAND_LINKS.map(() => "COALESCE(india_affiliate_url, '') LIKE ?").join(' OR ');
+  const where = BRAND_LINKS.map(() => "COALESCE(india_affiliate_url, '') || ' ' || COALESCE(global_affiliate_url, '') LIKE ?").join(' OR ');
   const rows = getDb()
     .prepare(`SELECT slug FROM products WHERE status = 'published' AND deleted_at IS NULL AND (${where})`)
     .all(...BRAND_LINKS) as Array<{ slug: string }>;

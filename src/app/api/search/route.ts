@@ -12,6 +12,8 @@ import { publicProducts } from '@/lib/public-product';
 import { stripTitleClaims, stripExcerptClaims, hasArticleTestBasis, hasComparativeBasis, yearTitleIsRefreshed } from '@/lib/seo';
 import { rankByFuzzy, suggestQuery, foldWords, parseQuery } from '@/lib/fuzzy-match';
 import { FUZZY_POOL_LIMIT, buildFuzzyPool, type PoolDb } from '@/lib/search-candidates';
+import { giftIdeas, relaxedQueries } from '@/lib/search-relax';
+import { attachCheckedPrices } from '@/lib/checked-price';
 import { normalizeSearchInput, searchPattern } from '@/lib/search-input';
 import { expandSearchAliases, knownSearchCorrection } from '@/lib/search-aliases';
 import { collapseSynonymousWords } from '@/lib/search-synonyms';
@@ -27,21 +29,59 @@ import { logEvent } from '@/lib/log';
  */
 export async function GET(req: NextRequest): Promise<Response> {
   try {
-    return await handleSearch(req);
+    const first = await handleSearch(req);
+    return await helpEmptySearch(req, first);
   } catch (error) {
     logEvent('error', 'api.search.failed', { route: 'api.search', error });
     return serviceUnavailable({ products: [], articles: [], categories: [], fuzzy: false, suggestion: null });
   }
 }
 
-async function handleSearch(req: NextRequest) {
+/**
+ * A shopper's sentence that matched nothing gets one more honest try: a gift
+ * query becomes a few named product searches, anything else is shortened and
+ * the response says which words were left out. An answer that already holds
+ * products is returned untouched.
+ */
+async function helpEmptySearch(req: NextRequest, first: Response): Promise<Response> {
+  if (first.status !== 200) return first;
+  const payload = await first.clone().json();
+  const typed = normalizeSearchInput(new URL(req.url).searchParams.get('q')).query;
+  if (payload.products.length || typed.length < 3) return first;
+  const term = payload.budget?.term || typed;
+  const gift = giftIdeas(term);
+  if (gift) {
+    const shelves = [];
+    for (const idea of gift.terms) {
+      const found = await (await handleSearch(req, idea, 6)).json();
+      if (!found.fuzzy && found.products.length) shelves.push({ idea, products: found.products });
+    }
+    // One from each shelf in turn, so the first screen shows real variety.
+    const products: { slug: string }[] = [];
+    const seen = new Set<string>();
+    for (let i = 0; i < 6; i++) for (const shelf of shelves) {
+      const item = shelf.products[i];
+      if (item && !seen.has(item.slug)) { seen.add(item.slug); products.push(item); }
+    }
+    if (products.length) return NextResponse.json({ ...payload, products, fuzzy: false, suggestion: null,
+      gift: { recipient: gift.recipient, terms: shelves.map(shelf => shelf.idea) } });
+  }
+  for (const option of relaxedQueries(term)) {
+    const found = await (await handleSearch(req, option.term)).json();
+    if (found.products.length) return NextResponse.json({ ...found, suggestion: null, relaxed: option });
+  }
+  return first;
+}
+
+/** `term` replaces the typed words (never the budget) for a follow-up pass; it is not logged or rate limited again. */
+async function handleSearch(req: NextRequest, term?: string, size?: number) {
   ensureDbReady();
   // AUDIT 2026-11-26: this endpoint was the last unauthenticated route with no
   // limiter. Every search runs a LIKE pass, may scan 500 rows in JS, and writes
   // a search_logs row — so an open loop both costs CPU and grows the table.
   // 60/min per IP sits far above a human's typing and far below a script's.
-  const rl = rateLimit(`search:${getClientIP(req)}`, 60, 60000);
-  if (!rl.allowed) {
+  const rl = term ? null : rateLimit(`search:${getClientIP(req)}`, 60, 60000);
+  if (rl && !rl.allowed) {
     // Same shape as an empty response so the client's error path (which keys on
     // the HTTP status) shows "try again" rather than a parse failure.
     return NextResponse.json(
@@ -59,7 +99,7 @@ async function handleSearch(req: NextRequest) {
   const typed = normalizeSearchInput(url.searchParams.get('q')).query;
   const budget = parseBudget(typed, geo.store);
   const filter = budgetFilter(budget);
-  const originalQuery = expandSearchAliases(budget?.term || typed);
+  const originalQuery = expandSearchAliases(term || budget?.term || typed);
   const q = collapseSynonymousWords(originalQuery);
   // JOB A (owner, 2026-11-20): the search-scope dropdown names a department
   // slug; the filter must cover that department's WHOLE subtree, so it walks
@@ -85,7 +125,7 @@ async function handleSearch(req: NextRequest) {
    * always links to the full grid.
    */
   const limitParam = Number.parseInt(url.searchParams.get('limit') || '', 10);
-  const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 24) : 24;
+  const limit = Number.isFinite(limitParam) && limitParam > 0 ? Math.min(limitParam, 24) : size ?? 24;
 
   const db = getDb();
   const s = searchPattern(q);
@@ -135,9 +175,9 @@ async function handleSearch(req: NextRequest) {
   // The UI's sentence ("No exact match — showing close matches") is about the
   // PRODUCT set: a perfectly exact product search must never be labelled fuzzy
   // because an article or a department happened to fuzzy-match.
-  let productsFuzzy = Boolean(rawProducts.length && knownSearchCorrection(budget?.term || typed));
+  let productsFuzzy = Boolean(rawProducts.length && knownSearchCorrection(term || budget?.term || typed));
   let secondaryFuzzy = false;
-  let suggestion: string | null = productsFuzzy ? knownSearchCorrection(budget?.term || typed) : null;
+  let suggestion: string | null = productsFuzzy ? knownSearchCorrection(term || budget?.term || typed) : null;
 
   // Only an EMPTY exact result earns a "close matches" claim. Softening a
   // working search (1 exact hit → also show 3 near ones) would dilute the
@@ -198,7 +238,7 @@ async function handleSearch(req: NextRequest) {
 
   const enriched = await enrichProductsWithLivePrice(rawProducts as any[], geo.store);
   // Public allow-list: search responses expose the same shape as /api/products.
-  const products = publicProducts(enriched.map(listingPhoto(db)));
+  const products = publicProducts(attachCheckedPrices(db, enriched).map(listingPhoto(db)), ['checked_price']);
 
   // Ask the outfit builder about this bounded shelf only. Never expose the
   // underlying market flags, retailer destinations or private product IDs.
@@ -273,7 +313,7 @@ async function handleSearch(req: NextRequest) {
     const visible = new Set(getSearchCatalog(db as unknown as Parameters<typeof getSearchCatalog>[0]).categories.map(c => c.slug));
     categories = (categories as {slug:string}[]).filter(c => visible.has(c.slug));
   }
-  recordSearchLog(db, typed, products.length);
+  if (!term) recordSearchLog(db, typed, products.length);
 
   // `fuzzy` tells the UI to say "no exact match — showing close matches".
   // It is derived from the response, never from the client's guess, so the

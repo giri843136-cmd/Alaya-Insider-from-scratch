@@ -8,6 +8,7 @@ import ProductCard from '@/components/public/ProductCard';
 import { createRequestGate } from '@/lib/latest-request';
 import { normalizeSearchInput } from '@/lib/search-input';
 import { buyingNoteForQuery } from '@/lib/buying-notes';
+import { BUDGET_PRICE_DAYS } from '@/lib/search-budget';
 import { isSearchResponse } from '@/lib/search-response';
 import Image from 'next/image';
 import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
@@ -111,7 +112,9 @@ export default function SearchClient({
     };
   }, [normalizedQuery, dept, retryCount, active]);
 
-  const catalogueParams = new URLSearchParams({ search: normalizedQuery });
+  const relaxed: {term: string; dropped: string} | undefined = results?.relaxed;
+  const gift: {recipient: string; terms: string[]} | undefined = results?.gift;
+  const catalogueParams = new URLSearchParams({ search: relaxed?.term || normalizedQuery });
   if (dept) catalogueParams.set('category', dept);
   catalogueParams.set('sort', 'relevance');
   const products = results?.products ?? [];
@@ -135,14 +138,14 @@ export default function SearchClient({
     <div className="container-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Search' }]} />
 
-      <header className="mb-8 max-w-2xl">
-        <span className="section-eyebrow">Find anything</span>
-        <h1 className="shop-h1">{query ? 'Search results' : 'Search'}</h1>
-        <p className="section-subtitle">
-          {query
-            ? <>Showing matches for <span className="font-medium text-ink">{query}</span>{dept ? <> in <span className="font-medium text-ink">{dept}</span></> : null}.</>
-            : 'Use the search bar at the top of the page to look through products, brands, departments and buying guides.'}
-        </p>
+      {/* With a query, the query is the heading: a generic title plus a sentence
+          repeating it pushed the first product off a phone's first screen. */}
+      <header className={query ? 'mb-5 max-w-2xl' : 'mb-8 max-w-2xl'}>
+        <span className="section-eyebrow">{query ? 'Search results' : 'Find anything'}</span>
+        <h1 className="shop-h1 break-words">{query || 'Search'}</h1>
+        {query
+          ? dept && <p className="section-subtitle">In <span className="font-medium text-ink">{dept.replace(/-/g, ' ')}</span></p>
+          : <p className="section-subtitle">Use the search bar at the top of the page to look through products, brands, departments and buying guides.</p>}
       </header>
 
       {query.length > 0 && !active && (
@@ -190,15 +193,29 @@ export default function SearchClient({
             data-shopping-budget={budget?.currency} data-shopping-search={products.length} data-shopping-photos={photographed.length}
             data-shopping-scoped={dept?'1':'0'} data-shopping-fuzzy={results.fuzzy?'1':'0'}>
             {budget && (
-              <section className="mb-6 rounded-2xl border border-line bg-paper p-5">
-                <h2 className="font-display text-xl">{products.length ? 'Budget applied' : 'No recent prices match your budget'}</h2>
-                <p className="my-2 text-sm">Only {budget.currency} prices updated within 24 hours qualify. Confirm the final price at the retailer.</p>
+              <section className="mb-5 rounded-2xl border border-line bg-paper p-4">
+                <h2 className="font-display text-xl">{products.length ? 'Budget applied' : 'Nothing we checked recently fits that budget'}</h2>
+                <p className="my-2 text-sm">We used the last {budget.currency} price we checked, no more than {BUDGET_PRICE_DAYS} days ago. Confirm today’s price at the retailer.</p>
                 <Link className="underline underline-offset-4" href={`/search?${withoutBudget}`}>See {budget.term} at all prices</Link>
               </section>
             )}
             {/* Typo tolerance is stated, never silent: a visitor who typed
                 "difusor" is told these are close matches, not exact ones. */}
-            {results.fuzzy && hasResults && (
+            {relaxed && (
+              <p className="mb-6 text-sm text-ink-muted" role="status">
+                Showing <span className="font-medium text-ink">{relaxed.term}</span>.
+                {relaxed.dropped && <> Our listings don’t confirm “{relaxed.dropped}”, so check that on the retailer’s page.</>}
+              </p>
+            )}
+            {gift && (
+              <section className="mb-6" aria-label="Gift ideas">
+                <p className="text-sm text-ink-muted">{gift.recipient === 'anyone' ? 'Some places to start.' : <>Some places to start when the gift is for {gift.recipient}.</>}</p>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  {gift.terms.map(term => <Link key={term} className="chip" href={`/search?q=${encodeURIComponent(term)}`}>{term.charAt(0).toUpperCase() + term.slice(1)}</Link>)}
+                </div>
+              </section>
+            )}
+            {results.fuzzy && !relaxed && hasResults && (
               <p className="mb-6 flex flex-wrap items-baseline gap-x-2 text-sm text-ink-muted">
                 <span>No exact match for “{query}” — showing close matches.</span>
                 {results.suggestion && results.suggestion.toLowerCase() !== query.trim().toLowerCase() && (
@@ -218,7 +235,7 @@ export default function SearchClient({
                   <h2 className="font-display text-2xl tracking-[-0.015em] text-accent">Products</h2>
                   <div className="search-options">
                     <span aria-live="polite">{visibleProducts.length} shown</span>
-                    <Link className="underline underline-offset-4" href={`/products?${catalogueParams}`}>All results &amp; filters</Link>
+                    {!gift && <Link className="underline underline-offset-4" href={`/products?${catalogueParams}`}>All results &amp; filters</Link>}
                   </div>
                 </div>
                 {canTogglePhotos && (
@@ -233,7 +250,7 @@ export default function SearchClient({
                     <ProductCard key={p.id ?? p.slug} product={p} />
                   ))}
                 </div>
-                {products.length >= 24 && (
+                {!gift && products.length >= 24 && (
                   <Link className="btn btn-outline mt-5" href={`/products?${catalogueParams}`}>
                     Browse and filter more products
                   </Link>

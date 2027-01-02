@@ -134,6 +134,7 @@ const getProduct = cache(async function getProduct(slug: string) {
       additional_retailers: safeParse(product.additional_retailers, []),
       // TASK 4: no live_* fields are passed to the page — the enricher is a
       // no-op until an official price source is approved for display.
+      checked_price: conflict ? null : enriched.checked_price,
       live_store: enriched.live_store,
       amazon_url: enriched.amazon_url,
       amazon_in_url: enriched.amazon_in_url,
@@ -348,6 +349,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
                 amazon_url: product.amazon_url,
                 additional_retailers: Array.isArray(product.additional_retailers) ? product.additional_retailers : [],
                 live_store: product.live_store,
+                checked_price: product.checked_price,
               }} compact />
               {/* The "(paid link)" tag now lives inside the panel, on the
                   button itself; printing it again here showed it twice

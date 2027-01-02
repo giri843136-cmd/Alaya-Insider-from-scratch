@@ -1,3 +1,5 @@
+import type { CheckedPrice } from './checked-price';
+
 type ProductSummary = {
   id: string;
   slug: string;
@@ -12,6 +14,8 @@ type ProductSummary = {
    *  as a price on a card. */
   current_price?: number | string | null;
   previous_price?: number | string | null;
+  /** Owner-enabled display price with its date; see checked-price.ts. */
+  checked_price?: CheckedPrice | null;
 };
 
 // Some imported titles contain a broken standalone separator. Leave characters
@@ -67,5 +71,6 @@ export function railProduct(p: ProductSummary) {
     india_asin: p.india_asin,
     current_price: p.current_price ?? null,
     previous_price: p.previous_price ?? null,
+    ...(p.checked_price ? { checked_price: p.checked_price } : {}),
   };
 }

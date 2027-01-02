@@ -12,7 +12,7 @@ export default function BuyingGuideLinks({ showJournalLink = true }: { showJourn
       <p className="mt-2 max-w-2xl text-sm text-ink-muted">
         Practical buying guides and free fit calculators to help you choose the right product before ordering.
       </p>
-      <div className="mt-5 grid gap-3 md:grid-cols-3">
+      <div className="swipe-row swipe-wide mt-5 gap-3 md:grid-cols-3">
         {buyingNotes.map(guide => (
           <Link key={guide.slug} href={'/buying-guides/' + guide.slug} prefetch={false}
             className="group flex flex-col rounded-lg border border-line bg-white p-4 transition-colors hover:border-line-strong">

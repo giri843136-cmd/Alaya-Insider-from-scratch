@@ -95,6 +95,7 @@ export default function AdminSettings() {
     ]},
     { title: 'Affiliate Disclosure', fields: [
       { key: 'affiliate_disclosure', label: 'Disclosure Text', textarea: true },
+      { key: 'show_checked_prices', label: 'Show last checked prices (1 = on, blank = off). Never shown for Amazon products.' },
     ]},
     { title: 'Business details (structured data)', desc: 'Published contact phone and postal address for site visitors and search engines. Leave blank to omit.', fields: [
       { key: 'contact_phone', label: 'Telephone (include country code, e.g. +91 80 1234 5678)' },

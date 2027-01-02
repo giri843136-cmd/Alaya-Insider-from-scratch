@@ -8,6 +8,7 @@ import { productGalleryImages } from '@/lib/product-gallery';
 import ProductPlaceholder from './ProductPlaceholder';
 import SupplierImg from './SupplierImg';
 import type { CSSProperties } from 'react';
+import CheckedPriceTag from './CheckedPriceTag';
 import PaidLinkTag from './PaidLinkTag';
 import WishlistButton from './WishlistButton';
 import CompareButton from './CompareButton';
@@ -166,6 +167,8 @@ export default function ProductCard({ product, index = 0, bestMatch = false, pri
         <h3 className="text-[13.5px] leading-snug text-[#0f1111]">
           <Link href={href} prefetch={false} className="line-clamp-2 break-words transition-colors duration-300 group-hover:text-plum">{p.name}</Link>
         </h3>
+
+        <CheckedPriceTag price={p.checked_price} className="mt-1.5" />
 
         <Link href={href} prefetch={false} className="shop-detail-link" aria-label={'View details for ' + p.name}>
           View details <span aria-hidden="true">→</span>

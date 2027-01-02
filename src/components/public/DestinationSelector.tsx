@@ -157,8 +157,10 @@ export default function DestinationSelector({ product, compact = false }: Props)
 
   // TASK 5 — the one honest pricing pattern. No live/reference/price-claim
   // copy anywhere in this component.
-  const honestPriceNote =
-    "We don't publish prices here — the price changes constantly. Tap to see today's price and availability.";
+  const checked = p.checked_price as { text: string; date: string } | null | undefined;
+  const honestPriceNote = checked
+    ? `Checked on ${checked.date}. The price can change, so confirm it at the store.`
+    : "We don't publish prices here — the price changes constantly. Tap to see today's price and availability.";
   // The disclosure has to match the link it sits beside (owner, 2026-12-04).
   // "As an Amazon Associate…" is Amazon's sentence for Amazon links; printed
   // under a ChicMe link it claimed a program that link does not use.
@@ -214,6 +216,7 @@ export default function DestinationSelector({ product, compact = false }: Props)
               Opens Amazon&apos;s shortened link — it takes you to the {d.provider} store.
             </p>
           )}
+          {checked && <p className="mt-2 text-[22px] font-semibold leading-none text-ink" data-checked-price>{checked.text}</p>}
           <p className="text-[12px] text-ink-muted mt-1 leading-relaxed">{honestPriceNote}</p>
           <div
             data-buy-action

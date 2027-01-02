@@ -1343,3 +1343,14 @@ button:disabled { cursor: not-allowed; opacity: 0.5; }
 @media (min-width: 1024px) {
   .storefront .product-grid { column-gap: 1.5rem; }
 }
+
+/* A stack of cards becomes one swipeable row on a phone and stays a grid from
+   the tablet up. The next card always shows at the edge, so it reads as more. */
+.swipe-row { display: grid; }
+@media (max-width: 639px) {
+  .swipe-row { display: flex; overflow-x: auto; scroll-snap-type: x proximity; overscroll-behavior-inline: contain; scrollbar-width: none; margin-inline: -14px; padding: 2px 14px 6px; scroll-padding-inline: 14px; }
+  .swipe-row::-webkit-scrollbar { display: none; }
+  .swipe-row > * { flex: 0 0 46%; min-width: 0; scroll-snap-align: start; }
+  .swipe-row.swipe-wide > * { flex-basis: 74%; }
+}
+@media (min-width: 640px) and (max-width: 767px) { .swipe-row:not(.swipe-wide) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

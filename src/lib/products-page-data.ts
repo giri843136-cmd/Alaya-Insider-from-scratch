@@ -10,6 +10,7 @@ import { collapseSynonymousWords } from './search-synonyms';
 import { SEARCH_PHOTO_ORDER, authoredShelfFilter, authoredSearchShelf, productTypeFilter, productTypeIntent } from './product-search-relevance';
 import { normalizeSearchInput, searchPattern } from './search-input';
 import { publicProducts } from '@/lib/public-product';
+import { withCheckedPrices } from '@/lib/checked-price';
 import { rankByFuzzy, suggestTerm, foldWords, parseQuery } from '@/lib/fuzzy-match';
 import { buildFuzzyPool, FUZZY_POOL_LIMIT, type PoolDb } from './search-candidates';
 
@@ -312,7 +313,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
     : parsed;
 
   return {
-    products: publicProducts(ordered.map(listingPhoto(db))),
+    products: publicProducts(withCheckedPrices(ordered).map(listingPhoto(db)), ['checked_price']),
     fuzzy,
     suggestion,
     pagination: {

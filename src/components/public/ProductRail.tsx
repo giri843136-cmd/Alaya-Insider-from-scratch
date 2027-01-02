@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import CheckedPriceTag from './CheckedPriceTag';
 import WishlistButton from './WishlistButton';
 import CompareButton from './CompareButton';
 import { isLinkedSupplierImage } from '@/lib/linked-supplier-images';
@@ -221,6 +222,7 @@ export default function ProductRail({
                     <Link href={`/product/${p.slug}`} className="break-words hover:underline">{p.name}</Link>
                   </h3>
                   {p.brand_name && <p className="mt-0.5 truncate text-[11px] text-ink-muted">{p.brand_name}</p>}
+                  <CheckedPriceTag price={p.checked_price} className="mt-1" />
                   <Link href={`/product/${p.slug}`} className="shop-detail-link" aria-label={'View details for '+p.name}>View details <span aria-hidden="true">→</span></Link>
                 </article>
               </div>

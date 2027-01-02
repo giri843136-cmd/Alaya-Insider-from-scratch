@@ -28,6 +28,7 @@ import getDb from './db';
 import { creatorsGetItems, isConfigured, getDiagnostics, getAllDiagnostics, STORES, storeConfig, type Store, DEFAULT_STORE } from './creators-api';
 import { liveDisplayFields } from './price-format';
 import { isAmazonHost } from './outbound-url';
+import { withCheckedPrices } from './checked-price';
 
 /** Re-exported for call sites that already depend on this module. */
 export { isAmazonHost };
@@ -365,7 +366,7 @@ export async function enrichProductsWithLivePrice(products: any[], store: Store 
       const preferred = store === 'us' ? productUsUrl(p) : productIndiaUrl(p);
       return preferred || (store === 'us' ? productIndiaUrl(p) : productUsUrl(p));
     };
-    return products.map((p: any) => ({
+    return withCheckedPrices(products).map((p: any) => ({
       ...p,
       // Explicit no-data shape (TASK 4): consumers must never see a stale or
       // undefined live_* value while no price source is approved for display.
@@ -413,4 +414,4 @@ export async function enrichProductsWithLivePrice(products: any[], store: Store 
 }
 
 /** Diagnostics surface used by /admin/amazon and /api/creators/* */
-export { getDiagnostics, getAllDiagnostics } from './creators-api';
+export { getDiagnostics, getAllDiagnostics } from './creators-api';
