@@ -88,6 +88,7 @@ const rows: [string, string, string | null, string][] = [
   ['hammered','Prabha Stainless Steel Silver Hammered Finish Kadhai',null,''],
   ['hammer-shoe','Reebok Men HAMMER STREET Black Casual Sneakers',null,''],
   ['book','Fabindia Multicolor Smaran Writing Book',null,''],
+  ['book-look-palette','Revlon ColorStay Look Book Eye Shadow Palettes Dreamer - 3.4 gm',null,''],
   ['book-pendant','Gold Open Book Diamond Pendant',null,''],
   ['book-sheet','Klotthe Double Book Fold Fitted Sheet',null,''],
   ['book-tee',"Bewakoof Women's Black Cats Coffee and Books Graphic Printed Slim Fit T-Shirt",null,''],
@@ -336,7 +337,7 @@ describe('public product search honours cross-department intent', () => {
     ['refrigerator',['fridge']], ['refrigerator container',['fridge-container']],
     ['sofa',['sofa']], ['sofa cover',['sofa-cover']],
     ['dog food',['dog-food']], ['dog food bowl',['dog-food-bowl']],
-    ['hammer',['hammer']], ['book',['book']], ['book t shirt',['book-tee']], ['notebook',['notebook']],
+    ['hammer',['hammer']], ['book',['book']], ['look book eye shadow palettes',['book-look-palette']], ['book t shirt',['book-tee']], ['notebook',['notebook']],
     ['guitar',['guitar']], ['guitar strings',['guitar-strings']],
     ['vacuum cleaner',['vacuum']], ['vacuum cleaner filter',['vacuum-filter']],
     ['thermostat',[]],
@@ -376,6 +377,7 @@ describe('public product search honours cross-department intent', () => {
 
   it.each([
     ['smartwatch', ['smart','timex']],
+    ['book',['book']], ['look book eye shadow palettes',['book-look-palette']],
     ['sofa',['sofa']], ['dog food',['dog-food']], ['refrigerator',['fridge']],
     ['camera lens',['camera-lens']], ['vacuum cleaner',['vacuum']],
     ['t-shirt', ['tee','mouse-shirt','book-tee']],
