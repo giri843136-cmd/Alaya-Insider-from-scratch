@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "f777c08e1077b61c30a6130f42208cb016b59383",
+  "commit": "c64eb0ae6c3ef6d46fe25cde4e6bb7646adc3ab1",
   "branch": "main",
-  "committedAt": "2027-01-02T21:52:35+05:30",
+  "committedAt": "2027-01-02T22:16:43+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T16:22:35.723Z",
+  "generatedAt": "2027-01-02T16:46:44.453Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2581,
-  "digest": "01392276bd234be8e7cbbba7952443355848aae8e1d4dd11314cda2bf1d178bc",
+  "fileCount": 2583,
+  "digest": "458d6de767b46731f963e48649bb858b2d3f14040ff0261dde1d8fc47074c0e9",
   "files": [
     {
       "p": ".env.example",
@@ -9926,6 +9926,11 @@
       "s": 3823
     },
     {
+      "p": "src/lib/__tests__/feed-mirror.test.ts",
+      "h": "e09f85382d526a1ec51378880eee860b4dfa44e1787c53f48ad3f8d89aec4d93",
+      "s": 3897
+    },
+    {
       "p": "src/lib/__tests__/fitted-outfit.test.ts",
       "h": "842b55239cb580cd3e76ef7d4274c40f8f3befc1a60dcc9567f2fd29c7ed6acd",
       "s": 789
@@ -12126,29 +12131,34 @@
       "s": 1283
     },
     {
+      "p": "src/lib/marketplace-sync/feed-mirror.ts",
+      "h": "880012e4455d92341e9e8caba2c0bb7a68214528b776a182ceee8f39a43bebb5",
+      "s": 5923
+    },
+    {
       "p": "src/lib/marketplace-sync/plan.ts",
       "h": "c2c69d19785e1e6cbd3a56cb67a13897737e7fab0b80a9fb1b9292bbe83f75a0",
       "s": 10657
     },
     {
       "p": "src/lib/marketplace-sync/run.ts",
-      "h": "6463696196744e25d602468c2e1f7627e75d5a56c9cd22b51628bdc7eadcf969",
-      "s": 10558
+      "h": "c3abdbc846bb5a13de809ba080ac61d3d56b6206d4f08e4644cfd4b92ada22d7",
+      "s": 11206
     },
     {
       "p": "src/lib/marketplace-sync/scheduler.ts",
-      "h": "691bb8976430a5bf51ec2350a0cbff2c4a341bd82ef7b436fe52bce35ada1722",
-      "s": 12350
+      "h": "8cb00015eccc118fd2c24e30821279cc7c13aaaf0164d6224cec52a11d311c56",
+      "s": 12372
     },
     {
       "p": "src/lib/marketplace-sync/snapshot.ts",
-      "h": "656ee8670bfc8f828d551ed4c3b87d88cd1b2ac54a17dd02d0bf7fae9f8ddd03",
-      "s": 6397
+      "h": "0bc9a75c693f164683c99941153b0409619e57bcb28bd2010dd12027bc12651a",
+      "s": 6701
     },
     {
       "p": "src/lib/marketplace-sync/sources.ts",
-      "h": "41f92a50206e9af97a3c7ba1a7603b5671cb5c2a62a1ca09adfd8d0a17fab2e7",
-      "s": 7500
+      "h": "46951d11e64ba81b382d5886424d38921a62ed22b80bd39921b851dfb81dc00e",
+      "s": 7705
     },
     {
       "p": "src/lib/marketplace-sync/vcommission-adapter.ts",
