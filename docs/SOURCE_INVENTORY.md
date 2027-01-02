@@ -208,3 +208,7 @@ Admin Analytics now includes PhotoHoldControls and the owner-only catalogue/phot
 ### 2027-01-01 | Owner review for unresolved photo drafts on efbb992
 
 PhotoHoldControls and the photo-restore route use photo-recycle.ts to preview verified holds in ranges of up to 1,000. Signed ranges are rechecked inside each transaction. Recycle records include tombstones, a private receipt and audit log. Only unchanged draft conflicts qualify. Standard recycle recovery is available for 90 days. No automatic move on deploy. TypeScript, targeted lint and 16 focused tests passed. Live use requires a separate owner action.
+
+## Storefront presentation | 2027-01-02 | 60309348e81c
+
+Public home, product catalogue, product detail, editorial CSS, Header, ProductCard, Studio and ConsentAnalytics.

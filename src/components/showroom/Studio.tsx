@@ -8,10 +8,10 @@ import { availableRooms, type Department } from './departments';
 
 const slides = [
   [
-    'Curated Living, Beautifully Chosen',
-    'Discover Better.',
-    'Shop Smarter.',
-    'Explore the ALAYA Universe',
+    'Alaya Insider',
+    'Curated Living,',
+    'Beautifully Chosen',
+    'Shop departments',
     '#universe',
     'Build an outfit',
     '/looks',
@@ -101,27 +101,13 @@ export function StudioCover() {
           <br />
           <em>{italic}</em>
         </h1>
-        {page===0&&<p className="studio-tagline">Complete Outfits. Smarter Choices.</p>}
         <div className="studio-actions">
           <a href={url} className="studio-action">
-            <svg
-              width="18"
-              height="18"
-              viewBox="0 0 24 24"
-              fill="none"
-              stroke="currentColor"
-              strokeWidth="1.55"
-              strokeLinejoin="round"
-              aria-hidden="true"
-            >
-              <path d="M3 4h18v16H3z M3 16l5-5 4 4 4-5 5 6 M9 8a1 1 0 1 0 -2 0a1 1 0 1 0 2 0" />
-            </svg>
             {action}
           </a>
           <a href={destination} className="studio-action studio-outline">
             {second}
           </a>
-          {page===0&&<Link href="/products" prefetch={false} className="studio-text">Shop departments</Link>}
         </div>
       </div>
       <div className="studio-steps">
@@ -190,7 +176,7 @@ export function StudioRooms({ departments }: { departments: Department[] }) {
                 <h3>{r.name}</h3>
               </a>
               <a href={'#showroom/' + r.slug} aria-label={'See style reference for ' + r.name}>
-                Style reference →
+                Explore the room →
               </a>
             </article>
           );

@@ -267,13 +267,13 @@ export default async function HomePage() {
         />
 
         <StudioCover />
+        <StudioRooms departments={departments} />
         {picks.length > 0 && (
           <div id="catalogue-highlights" className="shop-window">
-            <ProductRail title="Across the catalogue" href="/products" linkLabel="Shop all" products={picks} />
+            <ProductRail title="Explore the collection" href="/products" linkLabel="Shop all" products={picks} />
           </div>
         )}
         <div className="container-page"><PersonalRail/></div>
-        <StudioRooms departments={departments} />
         {departments.some(d=>d.slug==='fashion') && <StudioFashion />}
         <Showroom departments={departments} />
 

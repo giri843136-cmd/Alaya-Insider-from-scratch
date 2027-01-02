@@ -541,16 +541,6 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
 
       {related.length > 0 && (
         <section className="mt-16">
-          <div className="mb-7 flex items-end justify-between gap-4" data-reveal>
-            <div>
-              <span className="section-eyebrow">Keep looking</span>
-              <h2 className="section-title">You may also like</h2>
-            </div>
-            <Link href="/products" className="link-arrow hidden pb-1 sm:inline-flex">
-              All products
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7" /></svg>
-            </Link>
-          </div>
           <ProductRail title="You may also like" href="/products" linkLabel="All products" products={related.map(railProduct)} tone="light" />
         </section>
       )}
