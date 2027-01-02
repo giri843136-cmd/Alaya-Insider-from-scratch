@@ -125,7 +125,7 @@ export async function runMarketplaceSyncTick(options: { force?: boolean; now?: n
       if (tracked === 0) continue; // nothing to sync: no network call, no report line
       const blocked = sourceBlockedReason(source);
       const stored = blocked ? latestSnapshot(source.slug) : null;
-      if (blocked && !(stored && stored.ageHours <= SYNC_CADENCE.maxSnapshotAgeHours)) {
+      if (blocked && !source.mirrorBase && !(stored && stored.ageHours <= SYNC_CADENCE.maxSnapshotAgeHours)) {
         results.push({ source: source.slug, ran: false, ok: false, tracked, changed: 0, reason: blocked, error: blocked });
         continue;
       }

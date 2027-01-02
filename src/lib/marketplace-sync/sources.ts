@@ -51,6 +51,8 @@ export type MarketplaceSource = {
    * run report prints an origin LABEL, not a URL.
    */
   feedUrlEnvVar?: string;
+  /** Where a price file the owner downloaded is placed (see feed-mirror.ts). */
+  mirrorBase?: string;
   /** The id column that joins feed ids to our rows. */
   idColumn: ExternalIdColumn;
   /** What a shopper sees when the destination store has no regional split. */
@@ -102,6 +104,7 @@ export const MARKETPLACE_SOURCES: readonly MarketplaceSource[] = [
     campaignId: '10240',
     feedId: null,
     feedUrlEnvVar: 'VCOMMISSION_TATACLIQ_FEED_URL',
+    mirrorBase: 'https://raw.githubusercontent.com/giri843136-cmd/Alaya-Insider-from-scratch/feeds',
     idColumn: 'sku',
     storeLabel: 'Tata CLiQ',
   },

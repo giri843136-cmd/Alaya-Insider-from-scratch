@@ -128,11 +128,11 @@ export type SnapshotDecision =
  */
 export function chooseSnapshot(
   source: string,
-  downloaded: { body: Buffer; rowCount: number; complete: boolean; origin: string } | null,
+  downloaded: { body: Buffer; rowCount: number; complete: boolean; origin: string; /** When the network made the file, if known. */ generatedAt?: string } | null,
   options: { dryRun?: boolean } = {},
 ): SnapshotDecision {
   const savedId = downloaded && !options.dryRun
-    ? saveSnapshot({ source, origin: downloaded.origin, body: downloaded.body, rowCount: downloaded.rowCount, complete: downloaded.complete })
+    ? saveSnapshot({ source, origin: downloaded.origin, body: downloaded.body, rowCount: downloaded.rowCount, complete: downloaded.complete, now: downloaded.generatedAt ? new Date(downloaded.generatedAt) : undefined })
     : null;
 
   if (downloaded && downloaded.complete) {
@@ -142,7 +142,9 @@ export function chooseSnapshot(
       usable: true, snapshot: {
         id: savedId ?? 'live', source, origin: downloaded.origin, bytes: downloaded.body.length,
         rowCount: downloaded.rowCount, complete: true,
-        fetchedAt: new Date().toISOString(), ageHours: 0, body: downloaded.body,
+        fetchedAt: downloaded.generatedAt ?? new Date().toISOString(),
+        ageHours: downloaded.generatedAt ? Math.round(Math.max(0, Date.now() - Date.parse(downloaded.generatedAt)) / 360_000) / 10 : 0,
+        body: downloaded.body,
       },
       stale: false, note: 'fresh download',
     };

@@ -28,6 +28,7 @@ import {
   describeFeed, fetchVcommissionFeed, vcommissionFeedUrl,
 } from './vcommission-adapter';
 import { chooseSnapshot, latestSnapshot } from './snapshot';
+import { readFeedMirror } from './feed-mirror';
 import { SYNC_CADENCE } from './vcommission-adapter';
 import {
   findSource, sourceBlockedReason, vcommissionCampaign, type MarketplaceSource,
@@ -144,11 +145,16 @@ export async function runSourceSync(options: RunOptions): Promise<SourceRunResul
   // URL configuration is only required to download, not to use a file that
   // has already been provided. A fresh stored upload can also serve cron.
   const canReplay = stored !== null && stored.ageHours <= SYNC_CADENCE.maxSnapshotAgeHours;
-  if (blocked && !options.uploadedBody?.length && !options.useSnapshot && !canReplay) {
+  // No address the server can download from: use the file the owner downloaded,
+  // when there is one newer than what is stored.
+  const mirror = blocked && source.mirrorBase && !options.uploadedBody?.length && !options.useSnapshot
+    ? await readFeedMirror(source, { storedAt: stored?.fetchedAt }) : null;
+  if (blocked && !mirror?.ok && !options.uploadedBody?.length && !options.useSnapshot && !canReplay) {
+    const reason = mirror ? `${blocked}; ${mirror.reason}` : blocked;
     return {
       source: source.slug, ran: false, ok: false, changed: 0, outOfStock: 0, tracked,
-      reason: blocked,
-      error: blocked,
+      reason,
+      error: reason,
     };
   }
 
@@ -156,6 +162,8 @@ export async function runSourceSync(options: RunOptions): Promise<SourceRunResul
   let feed: Awaited<ReturnType<typeof fetchVcommissionFeed>> | null = null;
   if (options.uploadedBody && options.uploadedBody.length) {
     feed = await fetchVcommissionFeed({ body: options.uploadedBody });
+  } else if (mirror?.ok) {
+    feed = await fetchVcommissionFeed({ body: mirror.body });
   } else if (!options.useSnapshot && !blocked) {
     const due = !stored || stored.ageHours >= SYNC_CADENCE.pullEveryHours;
     if (options.refresh || due) {
@@ -184,7 +192,11 @@ export async function runSourceSync(options: RunOptions): Promise<SourceRunResul
   const decision = chooseSnapshot(
     source.slug,
     feed && feed.ok
-      ? { body: feed.body, rowCount: feed.rows.length, complete: feed.complete, origin: feed.origin }
+      ? {
+          body: feed.body, rowCount: feed.rows.length, complete: feed.complete,
+          origin: mirror?.ok ? mirror.origin : feed.origin,
+          generatedAt: mirror?.ok ? mirror.generatedAt : undefined,
+        }
       : null,
     { dryRun: options.dryRun === true },
   );
