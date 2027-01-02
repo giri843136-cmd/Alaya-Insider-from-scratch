@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "76929a0bcded703845a70ddd8422b423f3774368",
-  "branch": "perf/live-catalogue-indexes-20270102",
-  "committedAt": "2027-01-02T09:47:01+05:30",
+  "commit": "9b7881476f12fb4ddb86977440b4b15a8f2482fd",
+  "branch": "fix/mobile-buy-path-20270102",
+  "committedAt": "2027-01-02T12:04:04+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T04:17:02.813Z",
+  "generatedAt": "2027-01-02T06:34:04.547Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2566,
-  "digest": "a3faa2bdc95b8c2c5c2db752c72df23b5f1fb53638efae0697c519ea9f48d115",
+  "fileCount": 2568,
+  "digest": "11e2cb78693a5efa2437e9b3b48178d1798622324da18ecfc39361f6558e9738",
   "files": [
     {
       "p": ".env.example",
@@ -677,8 +677,8 @@
     },
     {
       "p": "docs/BUG_TRACKER.md",
-      "h": "5172f368acaa89643a05247585aa9633b6144cc3a1e3955eb12d8e1838dcb5a1",
-      "s": 30617
+      "h": "73e4718e6f619f947c1ea094d7bfff3fd65ecacb55a4047e7e52b22554561a5f",
+      "s": 30803
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
@@ -697,8 +697,8 @@
     },
     {
       "p": "docs/DATA_PRESERVATION_REPORT.md",
-      "h": "ef1cce23e397b469e2d590735767571c829160a2902d08abb5f36dc6e8f30ce4",
-      "s": 18825
+      "h": "7c791fb77ff7525e8619d82e55e464aff8cb3b6fe955846275b05f512dffd65d",
+      "s": 19011
     },
     {
       "p": "docs/DB-MIGRATION-GATES-2026-11-27.md",
@@ -732,8 +732,8 @@
     },
     {
       "p": "docs/DEPLOYMENT_READINESS.md",
-      "h": "9b26900a2c62fbd207cb7547e2d350bab361b96d58266cf12c91349eabe16fee",
-      "s": 24544
+      "h": "2898effaa791e6c82c98d6c0a35cb3a39d49b221f6a6dff5c4ec9b689a1fa866",
+      "s": 24710
     },
     {
       "p": "docs/DESIGN-REFINEMENT-2026-12-09.md",
@@ -767,8 +767,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "8d280d76ee6ef76b8ef66f4cdc1a5398900f70d35e6a6a343c4596585804ec32",
-      "s": 47413
+      "h": "ef19bdde96b439cf3e6b444e0fffc0526bdc7e969477394a5fb986cdb92065be",
+      "s": 47592
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -817,8 +817,8 @@
     },
     {
       "p": "docs/MASTER_PROJECT_STATUS.md",
-      "h": "e8ecbc7be9d9f285ae7cdc9a3129088ec4124dac1ed5f0c9f9d2aeed591151b2",
-      "s": 25553
+      "h": "5a543b96fcef6614bf6a220be85da64ec0048dc59dcccdcefe43d74aff9a29a9",
+      "s": 25733
     },
     {
       "p": "docs/MODEL-IMAGE-OUTFIT.md",
@@ -922,8 +922,8 @@
     },
     {
       "p": "docs/SOURCE_INVENTORY.md",
-      "h": "8f29731ef38432db17bd7a42346619d9229c22603ed09acc86cee4b7279dc83b",
-      "s": 19562
+      "h": "245caa5c3b1dd114716f5c8675390b90e67cd8423ff310d21be0c831859fa0dc",
+      "s": 19732
     },
     {
       "p": "docs/SUPPLIER-IMAGE-403-2026-12-11.md",
@@ -947,8 +947,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "e96f2b9d0af7ef8ecac8e8aa768d4910a5c09496f928bc9865b0fc6951e9860f",
-      "s": 26843
+      "h": "57c98e205f8bb1aa02799c6ba7c60fec5ad72d7942cd60415f4fcf7f3bf4015c",
+      "s": 27117
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -7537,8 +7537,8 @@
     },
     {
       "p": "src/app/(public)/editorial.css",
-      "h": "21664fc781ea06a6a088ca128dce659e92f2c4dca813b4b9385e535f1e66a10a",
-      "s": 25942
+      "h": "23add51e13e4144476dd8f89fb72a4a94b8b76f9bcd4c1202b7e0c8ffb74e731",
+      "s": 28068
     },
     {
       "p": "src/app/(public)/journal/(index)/loading.tsx",
@@ -7582,8 +7582,8 @@
     },
     {
       "p": "src/app/(public)/page.tsx",
-      "h": "016035bc26c528b75640dc773e56d84f1c99c6bfe0020c4f7266db44afe8a7c7",
-      "s": 30826
+      "h": "1855b55dce6370980f9b9c0c648e5c2661699db55558477aab01defeea81ebde",
+      "s": 30936
     },
     {
       "p": "src/app/(public)/product/[slug]/ProductCTA.tsx",
@@ -7602,8 +7602,8 @@
     },
     {
       "p": "src/app/(public)/product/[slug]/page.tsx",
-      "h": "9ac5da85d3574a1029adc5a602ad11bee6207945aa3afe8b614d1cf5519c5b9e",
-      "s": 32944
+      "h": "6509802dc1c1e82ecc251b2290b8757bfe5964c5e2146644bf25996072cdcda7",
+      "s": 32321
     },
     {
       "p": "src/app/(public)/products/LoadMore.tsx",
@@ -7622,8 +7622,8 @@
     },
     {
       "p": "src/app/(public)/products/page.tsx",
-      "h": "c41ebd99ca5d52fbdd20b5d506e7fb6bc13dd70a559f978431760363f62d3bac",
-      "s": 20768
+      "h": "e8e61e813be2addcde21edff8a3171c4ddc94d1f3806ee6df818ea8cb5e62c1a",
+      "s": 20743
     },
     {
       "p": "src/app/(public)/saved/SavedList.behaviour.test.ts",
@@ -8782,8 +8782,8 @@
     },
     {
       "p": "src/components/analytics/ConsentAnalytics.tsx",
-      "h": "10d7ac00ab77c8bc80a9571ce33a690ffe5c952c822131c2bc4413e203d166f2",
-      "s": 4354
+      "h": "2be8d758376ca026da2684503ead7c780e66ceeb0e7480fb6341d03bba645e5f",
+      "s": 5046
     },
     {
       "p": "src/components/analytics/ShoppingMetrics.tsx",
@@ -8947,8 +8947,8 @@
     },
     {
       "p": "src/components/public/DestinationSelector.tsx",
-      "h": "da671b9d72a4161b55756e0e5f7766a1d23fe8f83d58ff44e7e93e8a8d1fc664",
-      "s": 11915
+      "h": "8996df0aead4813e2dba1717b7d493e281b57d267bff4c021ee5d2c6adebf6f2",
+      "s": 11943
     },
     {
       "p": "src/components/public/EditorialCover.tsx",
@@ -8977,8 +8977,8 @@
     },
     {
       "p": "src/components/public/Header.tsx",
-      "h": "72501b87d775e7603d364e0c2175a34dbfc45d7e83f970a17cb02b1b23d9ac82",
-      "s": 20912
+      "h": "166aa50ac966b4216ae3ceb5ca35b4d8301fbc44b3df5470dc6d7bfdeb843d01",
+      "s": 21687
     },
     {
       "p": "src/components/public/HeroCarousel.module.css",
@@ -8992,8 +8992,8 @@
     },
     {
       "p": "src/components/public/MobileBuyBar.tsx",
-      "h": "cf48e0ed7a27e773b2016f4276e6a44673c55f0fc0a3586865d2af72dadad2dd",
-      "s": 1744
+      "h": "adc11a0d4449a36ac5c5ad07bd3d40563ac0f4065975c8487a1e75dbf091c416",
+      "s": 3819
     },
     {
       "p": "src/components/public/NewsletterBox.tsx",
@@ -9012,8 +9012,8 @@
     },
     {
       "p": "src/components/public/ProductCard.tsx",
-      "h": "68f2da5f73eb9250d09e54bb3d2695003bea26a4c3b2aaa9faf8db55f9e1b723",
-      "s": 10024
+      "h": "4416f9588a225bd2ee2e5170cfde92bc2e4b836712b6a308bbdf0cf191e1f637",
+      "s": 10018
     },
     {
       "p": "src/components/public/ProductGallery.tsx",
@@ -9177,8 +9177,8 @@
     },
     {
       "p": "src/components/showroom/Studio.tsx",
-      "h": "f0d68984066344bccf53d153dbe52d8a77b7913000f0742b17b9cd6a61e2f303",
-      "s": 7238
+      "h": "1a85e8c9364e446358be81ba7b2ab848dea83e7674311f9b095d08fbf200c209",
+      "s": 6616
     },
     {
       "p": "src/components/showroom/catalogue-photos.ts",
@@ -10336,6 +10336,11 @@
       "s": 7407
     },
     {
+      "p": "src/lib/__tests__/mobile-buy-path.test.ts",
+      "h": "76f13b21f8714639494f51ab530c1f914b49df84cd12ce4df8c28599b76b471e",
+      "s": 3936
+    },
+    {
       "p": "src/lib/__tests__/model-rig.test.ts",
       "h": "931f5997851bf499dae3f4b2408f9ab1e7924da60f7f7d40305256e76f1bb0bb",
       "s": 5928
@@ -10692,8 +10697,8 @@
     },
     {
       "p": "src/lib/__tests__/search-cross-department.guard.test.ts",
-      "h": "822af48ec09024dbc0cbdda972736bb6ea9c2a67ada571b7689052f55c66e863",
-      "s": 24023
+      "h": "474f205bc6e83715944c9ead088e4ae8c0cfcf5ebfcab89b180a95f7bf796b49",
+      "s": 24775
     },
     {
       "p": "src/lib/__tests__/search-index-cache.test.ts",
@@ -11439,6 +11444,11 @@
       "p": "src/lib/amazon-price.ts",
       "h": "b6e3ed91b05cfe86ef7aa4c5abfa94a9e967e857937c42539c9a5c9a13ee23c1",
       "s": 17509
+    },
+    {
+      "p": "src/lib/announcement-season.ts",
+      "h": "fc00a1f4581390e96358ce75e1519bbbcabce6bb8145efc64c86c572eea1d764",
+      "s": 978
     },
     {
       "p": "src/lib/api-failure.ts",
@@ -12332,8 +12342,8 @@
     },
     {
       "p": "src/lib/product-search-relevance.ts",
-      "h": "3bdb6a21997534716cbca5737183f50b4b5a2a71f1e7e304093e83b4b6c669b9",
-      "s": 38066
+      "h": "d584bb76f20ba34691c621f017cbea0eafe060d09e308b5166a7faebd34644e7",
+      "s": 38726
     },
     {
       "p": "src/lib/product-write-validation.ts",
