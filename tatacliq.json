@@ -1,0 +1,9 @@
+{
+ "source": "tatacliq",
+ "campaignId": "10240",
+ "currency": "INR",
+ "generatedAt": "2027-01-02T00:02:00.000Z",
+ "file": "tatacliq.csv.gz",
+ "sha256": "9e30bf464a28da2336a8e98041d1a024cb28777994fae8385d863536d73cb0e0",
+ "rows": 1188109
+}
