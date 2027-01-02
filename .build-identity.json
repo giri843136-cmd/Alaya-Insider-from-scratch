@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "a0252d0b19069ecc8b415748de7a6a8576d1d69d",
+  "commit": "f777c08e1077b61c30a6130f42208cb016b59383",
   "branch": "main",
-  "committedAt": "2027-01-02T18:47:47+05:30",
+  "committedAt": "2027-01-02T21:52:35+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T13:17:47.908Z",
+  "generatedAt": "2027-01-02T16:22:35.723Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2581,
-  "digest": "9cdb4c2649a23c6c5ccd8b71a9eb037cbc0f2ffc68a2e15ad4a2a65133cd7ee8",
+  "digest": "01392276bd234be8e7cbbba7952443355848aae8e1d4dd11314cda2bf1d178bc",
   "files": [
     {
       "p": ".env.example",
@@ -7487,8 +7487,8 @@
     },
     {
       "p": "src/app/(public)/category/[...slug]/page.tsx",
-      "h": "7d97f8bbe4cdcdcd0a40ac93007d355fbe7e1e5149358dcf32a261203b9a6896",
-      "s": 24576
+      "h": "72360cedcc5b00bb84b81f4b8c5b26c7873e05c2136a156a645668807927afb1",
+      "s": 24676
     },
     {
       "p": "src/app/(public)/collections/(index)/loading.tsx",
@@ -12517,8 +12517,8 @@
     },
     {
       "p": "src/lib/schema.ts",
-      "h": "e9c6a226d918dc198de1c8ad45370cbf474b9b939dc0e9a120ae6e7b658d17df",
-      "s": 73660
+      "h": "cf840c72c70dfc1ecfc9739e302197ddd0534ff85c56120fb3e589ec8297b0c2",
+      "s": 74009
     },
     {
       "p": "src/lib/search-aliases.ts",
