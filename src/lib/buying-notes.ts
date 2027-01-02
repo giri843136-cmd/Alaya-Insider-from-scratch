@@ -14,6 +14,20 @@ export const buyingNotes=[
     closing:'Cut a cardboard rectangle to the laptop footprint. If you can try the bag, slide the template into the loaded sleeve without bending it and close the zip. Check for padding beneath both bottom corners.'
   },
   {
+    slug:'travel-organiser-fit',seoTitle:'Travel Organiser Fit Guide & Calculator | Alaya Insider',term:'toiletry bag',label:'Travel',title:'Will a travel organiser or toiletry bag fit your bag?',
+    intro:'If the only loose things in your day bag are a cable and your keys, try a zipped pouch you already own. A set is worth comparing when you keep unpacking clothes to reach something small.',
+    method:'Empty the bag and zip it half closed, the way you really use it. Measure the inside from wall to wall at the narrowest point, not the outside size on the label. Then measure the zip opening and the usable height, stopping where the zip starts to curve. For a toiletry bag, stand your tallest bottle upright and measure it with the cap on.',
+    example:'Say a duffle is 42 cm wide inside and a packing cube is listed at 35 cm. That leaves 7 cm, which is enough for a slim bottle but not for a second cube beside it. A full cube also bulges, so its real width is more than the listed one.',
+    dimensions:['Inside width of your bag','Listed width of the organiser'],unit:'cm',result:'Width left in the bag',difference:'first-minus-second',
+    caution:'A negative result means the organiser is wider than the bag. Check length, depth and the zip opening separately. Airline size and liquid rules are set by each airline, so check those too.',
+    choices:[
+      ['One-day trip','One small zipped pouch','Keep keys, wallet and ticket in the outside pocket. Use the pouch for cables only.'],
+      ['Two or three nights','One clothes cube and a toiletry bag','Pack both full, then check that the bag still closes without force.'],
+      ['Shared suitcase','A colour or a cube for each person','Count the pieces in the listing. A set may include a toiletry bag or a shoe bag as well as cubes.']
+    ],
+    closing:'Look for the size of every piece in the set, not only the largest one. If the listing gives no sizes, ask the seller before you order. Do not assume compression, waterproofing or leak protection unless the listing states it for that exact product.'
+  },
+  {
     slug:'linen-shirt-size',seoTitle:'Linen Shirt Size Guide & Fit Calculator | Alaya Insider',term:'linen',label:'Fashion',title:'How to compare linen shirt sizes online',
     intro:'Use a shirt you enjoy wearing as the reference. Two shirts labelled medium can sit very differently across your shoulders, especially when one is cut for layering.',
     method:'Button the shirt and smooth it flat without stretching it. Measure straight across just below the armholes. Look for the finished garment width on the listing. If it gives a full garment circumference, divide by two. A body measurement chart is a different reference.',
@@ -118,6 +132,7 @@ export function buyingNoteForQuery(query: string):BuyingNote|undefined {
     :/\bbelts?\b/.test(q)&&!/\b(robe|bathrobe|dress|shirt|kurta|loops?)\b/.test(q)?'belt'
     :/\blinen\b/.test(q)&&/\bshirts?\b/.test(q)&&!/\bt shirts?\b/.test(q)?'linen'
     :/\b(laptop|laptops)\b/.test(q)&&/\bbackpacks?\b/.test(q)?'backpack'
+    :/\bpacking cubes?\b|\btoiletry (bags?|pouch(es)?|kits?)\b|\b(travel|luggage|suitcase|packing) organi[sz]ers?\b/.test(q)?'toiletry bag'
     :/\b(table|desk|bedside|reading)\b/.test(q)&&/\blamps?\b/.test(q)?'lamp':null;
   return buyingNotes.find(g=>g.term===term);
 }

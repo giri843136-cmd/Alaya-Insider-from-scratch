@@ -17,6 +17,7 @@ const fitGuides = [
   ['fashion','bangle','Browse bangles','Compare the listing’s inner dimensions and included pieces.'],
   ['fashion','pants','Browse standalone trousers','Compare the exact garment chart and check the included pieces.'],
   ['fashion','belt','Browse belts','Compare the usable adjustment range and buckle-to-hole length.'],
+  ['travel','toiletry bag','Browse toiletry bags','Compare the listed size of each piece with the inside of your bag.'],
   ['fashion','socks','Browse socks','Match the brand’s stated length range to the shoes you wear.'],
 ] as const;
 
