@@ -1,10 +1,10 @@
 {
   "identityVersion": 1,
-  "commit": "d73fad54a015a7e136a1d1c838c65fa6fe55fabb",
+  "commit": "503e4fb1a8223235e37e293823b0111557b4f2f0",
   "branch": "fix/mobile-buy-path-20270102",
-  "committedAt": "2027-01-02T12:29:45+05:30",
+  "committedAt": "2027-01-02T12:29:47+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T06:59:47.252Z",
+  "generatedAt": "2027-01-02T07:08:06.744Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2568,
