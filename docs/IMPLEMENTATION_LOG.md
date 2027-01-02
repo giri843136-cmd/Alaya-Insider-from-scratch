@@ -320,3 +320,7 @@ The panel's SubID Report groups by `source`, so the setting now accepts `source`
 ### 2027-01-02 | Approved removal of 62 old pre-deploy copies
 
 The owner approved deleting the 62 oldest files in `alaya-data/predeploy`. The six kept copies passed `quick_check`; the newest held 61,437 products, 19,586 published, equal to live. The folder went from 36 GB to 3.2 GB. The live database, uploads and the snapshots folder were not touched. Hostinger also builds a preview for each pull request into `main`, and every preview writes another copy, so set `ALAYA_PREDEPLOY_KEEP` in hPanel.
+
+## Storefront presentation | 2027-01-02 | 60309348e81c
+
+Simplified hero and card metadata, tightened catalogue and consent layouts, preserved consent choices and retailer links.
