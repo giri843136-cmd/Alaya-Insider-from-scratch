@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "8f361ffcc218528b440338a21019ae687bdd864f",
-  "branch": "fix/biba-photos-20270102",
-  "committedAt": "2027-01-02T13:39:06+05:30",
+  "commit": "10a665ac04e733bbad247ec1b27abb45712e0f63",
+  "branch": "main",
+  "committedAt": "2027-01-02T14:51:17+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T08:09:07.104Z",
+  "generatedAt": "2027-01-02T09:21:17.977Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2568,
-  "digest": "ecb475187687625fb9135827dec9433b94af64c2d01458311728a54d6d1daf2c",
+  "digest": "4a89c67a814b5df3cee0fd7646cdaf76f327b87ca2380e4931bd407f1115d9dc",
   "files": [
     {
       "p": ".env.example",
@@ -12622,8 +12622,8 @@
     },
     {
       "p": "src/lib/supplier-permissions.ts",
-      "h": "dea169c45f5700d2d7afc1377b497b1096446e856dd52c6091faa74f4caec79f",
-      "s": 3097
+      "h": "a10728b63baa59c71b30a1b8363e2b607551004d5ed02eb4bc9e73f40c247117",
+      "s": 3119
     },
     {
       "p": "src/lib/supplier-photo-evidence-snapshot.ts",
