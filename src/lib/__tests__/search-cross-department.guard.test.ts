@@ -88,6 +88,7 @@ const rows: [string, string, string | null, string][] = [
   ['hammered','Prabha Stainless Steel Silver Hammered Finish Kadhai',null,''],
   ['hammer-shoe','Reebok Men HAMMER STREET Black Casual Sneakers',null,''],
   ['book','Fabindia Multicolor Smaran Writing Book',null,''],
+  ['book-look-palette','Revlon ColorStay Look Book Eye Shadow Palettes Dreamer - 3.4 gm',null,''],
   ['book-pendant','Gold Open Book Diamond Pendant',null,''],
   ['book-sheet','Klotthe Double Book Fold Fitted Sheet',null,''],
   ['book-tee',"Bewakoof Women's Black Cats Coffee and Books Graphic Printed Slim Fit T-Shirt",null,''],
@@ -336,7 +337,7 @@ describe('public product search honours cross-department intent', () => {
     ['refrigerator',['fridge']], ['refrigerator container',['fridge-container']],
     ['sofa',['sofa']], ['sofa cover',['sofa-cover']],
     ['dog food',['dog-food']], ['dog food bowl',['dog-food-bowl']],
-    ['hammer',['hammer']], ['book',['book']], ['book t shirt',['book-tee']], ['notebook',['notebook']],
+    ['hammer',['hammer']], ['book',['book']], ['look book eye shadow palettes',['book-look-palette']], ['book t shirt',['book-tee']], ['notebook',['notebook']],
     ['guitar',['guitar']], ['guitar strings',['guitar-strings']],
     ['vacuum cleaner',['vacuum']], ['vacuum cleaner filter',['vacuum-filter']],
     ['thermostat',[]],
@@ -346,10 +347,22 @@ describe('public product search honours cross-department intent', () => {
     ['sunscreen SPF 50',['sunscreen']],
   ];
 
+  // The relevance matrix covers independent visitor intents, not a single
+  // client hammering a route. Give each local fixture a unique documentation
+  // IPv6 address to exercise the real persistent limiter without consuming
+  // one shared 60-request bucket. Rate-limit behavior has dedicated tests.
+  let relevanceClientSequence = 0;
+  function relevanceRequest(query: string): NextRequest {
+    const clientIp = '2001:db8::' + (++relevanceClientSequence).toString(16);
+    return new NextRequest('http://localhost/api/search?q=' + encodeURIComponent(query), {
+      headers: { 'x-real-ip': clientIp },
+    });
+  }
+
   it.each(cases)('%s returns only the intended products on both surfaces', async (query, expected) => {
     const want = expected.map((id) => 'fixture-' + id).sort();
     const {GET} = require('@/app/api/search/route');
-    const response = await GET(new NextRequest('http://localhost/api/search?q=' + encodeURIComponent(query)));
+    const response = await GET(relevanceRequest(query));
     expect(response.status).toBe(200);
     const body = await response.json() as { products: {slug:string}[]; fuzzy: boolean; categories: {name:string}[]; suggestion: string | null };
     expect(body.products.map((p) => p.slug).sort()).toEqual(want);
@@ -364,7 +377,7 @@ describe('public product search honours cross-department intent', () => {
   it.each([['soffa','fixture-sofa'],['headphnes','fixture-sony']])(
     'a missing or repeated letter in %s cannot broaden to an unrelated class', async (query,expected) => {
       const {GET} = require('@/app/api/search/route');
-      const response=await GET(new NextRequest('http://localhost/api/search?q='+encodeURIComponent(query)));
+      const response=await GET(relevanceRequest(query));
       expect(response.status).toBe(200);
       const body=await response.json() as {products:{slug:string}[];fuzzy:boolean};
       expect(body.products.map(p=>p.slug)).toEqual([expected]);
@@ -376,6 +389,7 @@ describe('public product search honours cross-department intent', () => {
 
   it.each([
     ['smartwatch', ['smart','timex']],
+    ['book',['book']], ['look book eye shadow palettes',['book-look-palette']],
     ['sofa',['sofa']], ['dog food',['dog-food']], ['refrigerator',['fridge']],
     ['camera lens',['camera-lens']], ['vacuum cleaner',['vacuum']],
     ['t-shirt', ['tee','mouse-shirt','book-tee']],
