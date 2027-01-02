@@ -37,11 +37,6 @@ export const SUPPLIER_PERMISSIONS: ReadonlyArray<{
     permission: 'Joined through the Cuelinks publisher account; owner confirmed use of its product photos 2027-01-02.',
   },
   {
-    host: 'images.biba.in',
-    supplier: 'BIBA',
-    permission: 'Joined through the CJ publisher account, advertiser 7812925; owner confirmed use of its product photos 2027-01-02.',
-  },
-  {
     host: 'assets.ajio.com',
     supplier: 'Ajio',
     permission:
