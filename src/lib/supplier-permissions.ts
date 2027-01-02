@@ -37,6 +37,11 @@ export const SUPPLIER_PERMISSIONS: ReadonlyArray<{
     permission: 'Joined through the Cuelinks publisher account; owner confirmed use of its product photos 2027-01-02.',
   },
   {
+    host: 'woodestic.com',
+    supplier: 'Woodestic',
+    permission: 'Joined Admitad programme 43020 (ad space Alaya Insider), which allows content sites and supplies these photos in its product feed; owner asked for approved feeds to be used 2027-01-02.',
+  },
+  {
     host: 'assets.ajio.com',
     supplier: 'Ajio',
     permission:
