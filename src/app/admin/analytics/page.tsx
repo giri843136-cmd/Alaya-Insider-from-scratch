@@ -1,4 +1,5 @@
 'use client';
+import { dailyClickCsv } from '@/lib/click-report';
 import Campaigns from './Campaigns';
 import Priority from './Priority';
 import Link from 'next/link';
@@ -26,6 +27,7 @@ export default function AdminAnalytics() {
   if (loadError) return <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{loadError}</div>;
 
   const stats = data?.stats || {};
+  const csv = dailyClickCsv(data?.clicksByDay ?? []);
   const maxDailyClicks = Math.max(1, ...((data?.clicksByDay || []).map((x: any) => Number(x.clicks) || 0)));
 
   return (
@@ -98,8 +100,8 @@ export default function AdminAnalytics() {
         {[
           { label: 'Total Clicks', value: stats.totalClicks },
           { label: 'Clicks Today', value: stats.clicksToday },
-          { label: 'This Week', value: stats.clicksWeek },
-          { label: 'This Month', value: stats.clicksMonth },
+          { label: 'Last 7 days (rolling)', value: stats.clicksWeek },
+          { label: 'Last 30 days (rolling)', value: stats.clicksMonth },
         ].map((s, i) => (
           <div key={i} className="bg-white rounded-lg border border-gray-100 p-5">
             <p className="text-xs text-gray-400 uppercase tracking-wider mb-1">{s.label}</p>
@@ -111,10 +113,13 @@ export default function AdminAnalytics() {
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Clicks by Day */}
         <div className="bg-white rounded-lg border border-gray-100 p-5">
-          <h2 className="text-sm font-semibold text-gray-700 mb-4">Clicks (Last 30 Days)</h2>
+          <h2 className="text-sm font-semibold text-gray-700 mb-4">Outbound clicks by date</h2>
+          <p className="mb-3 text-xs text-gray-600">Rolling 30 days, grouped by Indian date. Only dates with clicks appear. The first and last days can be partial. These are site clicks across all networks, not confirmed orders.</p>
+          {csv && <a download="alaya-outbound-clicks-ist.csv" className="mb-3 inline-block py-2 text-sm underline"
+            href={'data:text/csv;charset=utf-8,' + encodeURIComponent(csv)}>Download daily clicks by market (CSV)</a>}
           {data?.clicksByDay?.length ? (
             <div className="space-y-1">
-              {data.clicksByDay.slice(-14).map((d: any) => (
+              {data.clicksByDay.map((d: any) => (
                 <div key={d.date} className="flex items-center gap-3 text-sm">
                   <span className="w-24 text-gray-400 text-xs">{d.date}</span>
                   <div className="flex-1 bg-gray-100 rounded-full h-4 overflow-hidden">
