@@ -1,4 +1,5 @@
 import { existsSync } from 'fs';
+import { nextPriceDate } from './price-check-date';
 import { join } from 'path';
 import { v4 as uuid } from 'uuid';
 import { ensureMediaStorage } from './media-storage';
@@ -839,6 +840,7 @@ export function insertProduct(
       ['currency', keep(sup.currency, row.currency, existing.currency)],
       ['rating', keep(sup.rating, row.rating, existing.rating)],
       ['review_count', keep(sup.review_count, row.review_count, existing.review_count)],
+      ...(row.price_checked_at ? [['price_updated_at', nextPriceDate(existing, { current_price: row.current_price, price_checked_at: row.price_checked_at }).value] as [string, unknown]] : []),
       ['primary_image', keep(sup.primary_image, row.primary_image || '', existing.primary_image)],
       ['image_source', keep(sup.image_source, row.image_source || '', existing.image_source ?? '')],
       ['gallery_images', keep(sup.gallery_images, JSON.stringify(row.gallery_images || []), existing.gallery_images)],
@@ -1056,6 +1058,7 @@ export function insertProduct(
     ['subcategory_id', subcategoryId], ['sku', row.sku || ''],
     ['current_price', row.current_price], ['previous_price', row.previous_price],
     ['currency', row.currency], ['rating', row.rating], ['review_count', row.review_count],
+    ['price_updated_at', row.price_checked_at ? nextPriceDate({}, { current_price: row.current_price, price_checked_at: row.price_checked_at }).value : null],
     ['primary_image', row.primary_image || ''],
     ['gallery_images', JSON.stringify(row.gallery_images || [])], ['thumbnail', row.thumbnail || ''],
     ['image_source', row.image_source || ''], ['image_alt', row.image_alt || row.name],

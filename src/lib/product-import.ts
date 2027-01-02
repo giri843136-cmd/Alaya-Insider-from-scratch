@@ -1,4 +1,5 @@
 import { splitBullets } from '@/lib/bullets';
+import { nextPriceDate } from './price-check-date';
 import { printableCell } from './import-file-shape';
 import { galleryForStorage, splitImageCell, uniqueImages, MAX_PRODUCT_IMAGES } from './product-gallery';
 import slugify from 'slugify';
@@ -85,6 +86,8 @@ export const IMPORT_COLUMNS = [
    * with — the empty default keeps every existing row out of the sync's reach.
    */
   'sync_source',
+  /** When current_price was really read from the shop (ISO). Within 7 days, or the row is refused. */
+  'price_checked_at',
 ] as const;
 
 const REQUIRED = ['name', 'category'] as const;
@@ -185,6 +188,7 @@ const SAMPLE_VALUES: Record<(typeof IMPORT_COLUMNS)[number], string> = {
   asin: '',
   supplier_category: '',
   sync_source: '',
+  price_checked_at: '',
 };
 function csvCell(value: string): string {
   return /[\",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
@@ -235,6 +239,7 @@ export interface ImportRow {
   currency: string | null;
   rating: number | null;
   review_count: number | null;
+  price_checked_at?: string;
   previous_price: number | null;
   status: ImportProductStatus;
   is_featured: boolean;
@@ -1045,6 +1050,11 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
     if (num(price) !== null && Number(num(price)) < 0) errors.push('current_price cannot be negative');
     if (previousPrice && num(previousPrice) === null) errors.push(`previous_price "${previousPrice}" is not a number — fix it or leave the cell empty`);
     if (num(previousPrice) !== null && Number(num(previousPrice)) < 0) errors.push('previous_price cannot be negative');
+    const priceCheckedAt = safeCol(cells, 'price_checked_at');
+    if (priceCheckedAt) {
+      const checked = nextPriceDate({}, { current_price: num(price), price_checked_at: priceCheckedAt });
+      if (checked.error) errors.push(`price_checked_at: ${checked.error}`);
+    }
     if (rating && num(rating) === null) warnings.push('rating not numeric');
     if (num(rating) !== null && (Number(num(rating)) < 0 || Number(num(rating)) > 5)) errors.push('rating must be between 0 and 5');
     if (reviews && num(reviews) === null) warnings.push('review_count not numeric');
@@ -1143,6 +1153,7 @@ export function parseImportCsv(text: string, options: ParseOptions = {}): Import
       currency: currency || null,
       rating: rating && num(rating) !== null ? num(rating) : null,
       review_count: reviews && num(reviews) !== null ? num(reviews) : null,
+      price_checked_at: priceCheckedAt || undefined,
       status: status ? (status as ImportProductStatus) : 'draft',
       statusSupplied: header.includes('status') && statusCell.trim() !== '',
       is_featured: isFeatured,

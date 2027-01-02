@@ -387,7 +387,7 @@ export default async function ProductPage({ params }: { params: Promise<{ slug: 
           {product.supplier && <p className="source-note">Details from the retailer’s listing. We haven’t tested this item.</p>}
           {product.rating > 0 && (
             <p className="mt-2 text-[13px] text-ink-muted">
-              Retailer rating: {Number(product.rating).toFixed(1)} out of 5{product.review_count > 0 ? ` (${product.review_count.toLocaleString('en-IN')} reviews)` : ''} — from the retailer listing, not our testing.
+              Retailer rating: {Number(product.rating).toFixed(1)} out of 5{product.review_count > 0 ? ` (${product.review_count.toLocaleString('en-IN')} ratings)` : ''} — from the retailer listing, not our testing.
             </p>
           )}
           {safeDescription.description && (
