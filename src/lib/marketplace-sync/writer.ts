@@ -49,9 +49,16 @@ export function loadRows(db: Db, source: string, idColumn: string, limit: number
       LEFT JOIN product_market_sync m ON m.product_id = p.id AND m.source = ?
      WHERE p.deleted_at IS NULL
        AND COALESCE(p.sync_source, '') = ?
+       -- A product whose buy link was moved to another shop (for example from
+       -- Tata CLiQ to the brand's own store) keeps its sync_source, but this
+       -- feed no longer describes the price a shopper will see. Leave it alone.
+       AND (
+         COALESCE(p.india_affiliate_url, '') || COALESCE(p.global_affiliate_url, '') = ''
+         OR INSTR(LOWER(COALESCE(p.india_affiliate_url, '') || ' ' || COALESCE(p.global_affiliate_url, '')), ?) > 0
+       )
      ORDER BY p.id
      LIMIT ?
-  `).all(source, source, limit) as Array<Record<string, unknown>>;
+  `).all(source, source, `${source}.com`, limit) as Array<Record<string, unknown>>;
 
   return rows.map((r) => ({
     id: String(r.id),

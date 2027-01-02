@@ -145,3 +145,20 @@ describe('a run with nothing to go on changes nothing', () => {
     expect(after).toEqual(before);             // …but nothing was written
   });
 });
+
+describe('a product moved to another shop', () => {
+  const shop = (store: string) => `https://track.vcommission.com/click?campaign_id=1&pub_id=1&url=${encodeURIComponent(`https://www.${store}/x`)}`;
+  it('keeps its price, while one still sold by the feed store is updated', () => {
+    const add = getDb().prepare(`INSERT INTO products (id, name, slug, status, current_price, availability, sync_source, sku, india_affiliate_url)
+      VALUES (?, ?, ?, 'published', 4399, 'in_stock', 'tatacliq', ?, ?)`);
+    add.run('m1', 'Moved Air Fryer', 'moved-air-fryer', 'MP1', shop('wonderchef.com'));
+    add.run('m2', 'Tata Air Fryer', 'tata-air-fryer', 'MP2', shop('tatacliq.com'));
+    reconcileFeed(
+      [{ sku: 'MP1', sale_price: '4100', availability: 'in stock' }, { sku: 'MP2', sale_price: '4100', availability: 'in stock' }],
+      { source: 'tatacliq', idColumn: 'sku' },
+    );
+    const price = (id: string) => (getDb().prepare('SELECT current_price FROM products WHERE id = ?').get(id) as { current_price: number }).current_price;
+    expect(price('m1')).toBe(4399);
+    expect(price('m2')).toBe(4100);
+  });
+});
