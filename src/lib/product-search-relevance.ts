@@ -280,9 +280,15 @@ export function productTypeIntent(query: string, allowAdjacentTypo = false): Pro
   // A user who explicitly asks for a kurta with pants, or a robe with a
   // belt, is looking for a combined garment; do not exclude that noun.
   // Generic set-of-two pants still require a standalone pants title.
-  const rule = ['pant','belt','bangle'].includes(type[0]) && modifiers.some(w =>
-    baseRule.excluded.some(term => foldQueryWords(term).includes(w)))
-    ? {...baseRule,excluded:[]} : baseRule;
+  const rule = type[0] === 'book' && !modifiers.some(w => ['palette','palettes'].includes(w))
+    // A cosmetic named Look Book is not reading material. Restrict this
+    // exclusion to an unambiguous makeup-product phrase instead of excluding
+    // lookbooks or genuine books about cosmetics. Explicit palette searches
+    // must still be able to find the named cosmetic.
+    ? {...baseRule, excluded: [...baseRule.excluded, 'look book eye shadow palette', 'look book eye shadow palettes', 'look book eyeshadow palette', 'look book eyeshadow palettes']}
+    : ['pant','belt','bangle'].includes(type[0]) && modifiers.some(w =>
+      baseRule.excluded.some(term => foldQueryWords(term).includes(w)))
+      ? {...baseRule,excluded:[]} : baseRule;
   if (family || words.some(w=>['galaxy','pixel','redmi','oneplus'].includes(w))) modifiers = [...new Set([...modifiers, ...allWords.filter((w) => /^\d+$/.test(w))])];
   if (family && type.includes(family)) {
     type = family === 'airpods' ? [family] : [family, family + 's'];
