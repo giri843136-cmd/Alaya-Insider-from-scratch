@@ -16,7 +16,7 @@ beforeAll(() => {
     CREATE TABLE products(id TEXT PRIMARY KEY,name TEXT,slug TEXT,category_id TEXT,subcategory_id TEXT,
       status TEXT,deleted_at TEXT,created_at INTEGER,published_at TEXT,brand_id TEXT,primary_image TEXT,availability TEXT,
       india_active INTEGER,global_active INTEGER,india_affiliate_url TEXT,global_affiliate_url TEXT,us_affiliate_url TEXT,
-      additional_retailers TEXT,current_price REAL,rating REAL);
+      additional_retailers TEXT,current_price REAL,rating REAL,price_updated_at TEXT);
     CREATE TABLE product_market_sync(product_id TEXT,last_result TEXT,checked_at TEXT);
     CREATE TABLE catalogue_revision(singleton INTEGER,revision INTEGER);
     INSERT INTO catalogue_revision VALUES(1,1);`);

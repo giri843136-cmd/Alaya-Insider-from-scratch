@@ -7,7 +7,7 @@ import { refine, type Refinements } from './shop-filters';
 import { atelierMatches } from './atelier-matches';
 import { expandSearchAliases, knownSearchCorrection } from './search-aliases';
 import { collapseSynonymousWords } from './search-synonyms';
-import { SEARCH_PHOTO_ORDER, authoredShelfFilter, authoredSearchShelf, productTypeFilter, productTypeIntent } from './product-search-relevance';
+import { SEARCH_CONFIRMED_ORDER, SEARCH_PHOTO_ORDER, authoredShelfFilter, authoredSearchShelf, productTypeFilter, productTypeIntent } from './product-search-relevance';
 import { normalizeSearchInput, searchPattern } from './search-input';
 import { publicProducts } from '@/lib/public-product';
 import { withCheckedPrices } from '@/lib/checked-price';
@@ -181,7 +181,7 @@ export async function getProductsPageData(q: ProductsPageQuery = {}): Promise<Pr
   }
 
   const rankSearch = sort === 'relevance' && search && !outfit;
-  if (rankSearch) orderBy = `ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? ESCAPE '!' THEN 1 WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, ${SEARCH_PHOTO_ORDER}, p.published_at DESC, p.id ASC`;
+  if (rankSearch) orderBy = `ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN p.name LIKE ? ESCAPE '!' THEN 1 WHEN b.name LIKE ? ESCAPE '!' THEN 2 ELSE 3 END, ${SEARCH_CONFIRMED_ORDER}, ${SEARCH_PHOTO_ORDER}, p.published_at DESC, p.id ASC`;
   const rankByLook = sort === 'newest' && outfit && outfit.rank.length > 0;
   if (rankByLook) orderBy = 'ORDER BY ' + outfit.rank.join(', ') + ', p.created_at DESC, p.id ASC';
 

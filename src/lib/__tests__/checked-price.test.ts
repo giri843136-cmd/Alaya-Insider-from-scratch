@@ -14,7 +14,7 @@ afterAll(() => fs.rmSync(tmp, { recursive: true, force: true }));
 
 test('shows the amount only with the day it was confirmed', () => {
   expect(checkedPrice(row, now)).toEqual({ text: '₹2,999', date: '2 Jan' });
-  expect(checkedPrice({ ...row, current_price: 31.49, currency: 'USD', india_active: 0, global_active: 1 }, now)?.text).toBe('$31.49');
+  expect(checkedPrice({ ...row, current_price: 31.49, currency: 'USD', india_active: 0, global_active: 1, india_affiliate_url: '', global_affiliate_url: 'https://shop.test/p' }, now)?.text).toBe('$31.49');
 });
 
 test.each([
@@ -28,7 +28,7 @@ test.each([
   ['a zero price', { current_price: 0 }],
   ['another currency', { currency: 'EUR' }],
   ['two different shops', { global_active: 1, global_affiliate_url: 'https://other.test/p' }],
-  ['a second market with no link', { global_active: 1 }],
+  ['no link to open', { india_affiliate_url: '' }],
   ['a conflicting listing', { conflict: true }],
 ])('shows no number for %s', (_label, change) => {
   expect(checkedPrice({ ...row, ...change }, now)).toBeNull();
@@ -60,6 +60,10 @@ test('a check date moves only with evidence', () => {
   expect(nextPriceDate(old, { current_price: 120, price_checked_at: '2027-01-02T10:00:00Z' }, now).value).toBe('2027-01-02T10:00:00.000Z');
   expect(nextPriceDate(old, { price_checked_at: '2027-01-02T10:00:00Z' }, now).error).toBeTruthy();
   expect(nextPriceDate(old, { current_price: 1, price_checked_at: '2026-01-02T10:00:00Z' }, now).error).toBeTruthy();
+});
+
+test('a market flag without a link does not hide the price', () => {
+  expect(checkedPrice({ ...row, global_active: 1, global_affiliate_url: '' }, now)?.text).toBe('₹2,999');
 });
 
 test('one shop page listed for both markets is still one price', () => {

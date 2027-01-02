@@ -58,12 +58,11 @@ export function checkedPrice(row: PricedRow, now = Date.now(), feeds: Map<string
   const amount = Number(row.current_price);
   const currency = String(row.currency || '').toUpperCase();
   if (!(amount > 0) || !['INR', 'USD'].includes(currency) || row.availability === 'out_of_stock' || row.conflict) return null;
-  if (!row.india_active && !row.global_active) return null;
-  // Listed for both markets: fine only when both open the very same shop page.
-  if (row.india_active && row.global_active) {
-    const india = shopPage(row.india_affiliate_url), world = shopPage(row.us_affiliate_url || row.global_affiliate_url);
-    if (!india || india !== world) return null;
-  }
+  // A market counts only when it is switched on and has a link to open. Two
+  // markets are fine only when both open the very same shop page.
+  const india = row.india_active ? shopPage(row.india_affiliate_url) : '';
+  const world = row.global_active ? shopPage(row.us_affiliate_url || row.global_affiliate_url) : '';
+  if ((!india && !world) || (india && world && india !== world)) return null;
   const links = [row.india_affiliate_url, row.global_affiliate_url, row.us_affiliate_url, row.affiliate_url];
   if (links.some(isAmazonUrl) || /amazon\.|amzn\./i.test(JSON.stringify(row.additional_retailers ?? ''))) return null;
   const raw = String(row.price_updated_at || '');

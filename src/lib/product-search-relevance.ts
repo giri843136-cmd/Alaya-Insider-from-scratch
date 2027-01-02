@@ -472,6 +472,11 @@ export function productTypeMatchesName(
   });
 }
 
+/** Within one relevance tier, listings whose price a shop has confirmed come
+ * first. Thousands of imported rows were never found in their retailer's feed;
+ * they may be discontinued, and they were leading everyday searches. */
+export const SEARCH_CONFIRMED_ORDER = `CASE WHEN COALESCE(p.price_updated_at, '') <> '' THEN 0 ELSE 1 END`;
+
 // Within one relevance tier prefer listings with their own photo before
 // applying LIMIT. The resolver still checks IDs and recovers exact photos
 // from published galleries for the remaining listings on each page.

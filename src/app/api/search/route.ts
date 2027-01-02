@@ -17,7 +17,7 @@ import { attachCheckedPrices } from '@/lib/checked-price';
 import { normalizeSearchInput, searchPattern } from '@/lib/search-input';
 import { expandSearchAliases, knownSearchCorrection } from '@/lib/search-aliases';
 import { collapseSynonymousWords } from '@/lib/search-synonyms';
-import { SEARCH_PHOTO_ORDER, authoredShelfFilter, authoredSearchShelf, productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
+import { SEARCH_CONFIRMED_ORDER, SEARCH_PHOTO_ORDER, authoredShelfFilter, authoredSearchShelf, productTypeFilter, productTypeIntent, productTypeMatchesName } from '@/lib/product-search-relevance';
 import { rateLimit, getClientIP } from '@/lib/rate-limit';
 import { recordSearchLog } from '@/lib/search-logging';
 import { serviceUnavailable } from '@/lib/api-failure';
@@ -168,7 +168,7 @@ async function handleSearch(req: NextRequest, term?: string, size?: number) {
     WHERE ${exactText.sql}
       AND p.status = 'published' AND p.deleted_at IS NULL${deptFilter}${filter.sql ? ' AND ' + filter.sql : ''}
     ORDER BY CASE WHEN LOWER(p.name)=LOWER(?) THEN 0 WHEN (' ' || p.name) LIKE ? ESCAPE '!' THEN 1
-      WHEN b.name LIKE ? ESCAPE '!' THEN 2 WHEN p.name LIKE ? ESCAPE '!' THEN 3 ELSE 4 END, ${SEARCH_PHOTO_ORDER}, p.published_at DESC, p.id ASC
+      WHEN b.name LIKE ? ESCAPE '!' THEN 2 WHEN p.name LIKE ? ESCAPE '!' THEN 3 ELSE 4 END, ${SEARCH_CONFIRMED_ORDER}, ${SEARCH_PHOTO_ORDER}, p.published_at DESC, p.id ASC
     LIMIT ${limit}
   `).all(...productParams,...filter.params,q,'% '+s.slice(1),s,s);
 
