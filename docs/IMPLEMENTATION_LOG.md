@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 2027-01-02 · Phone shopping path
+
+The analytics choice bar covered the docked buy bar for every first-time visitor. The buy bar now sits above it, shows while the real button is off screen, and opens the same tracked link when a product has one shop. Image frames are white, "dress" no longer returns watches, and a seasonal announcement shows only in its season. No database, media or affiliate-parameter change. Full Jest: 3,976 passed before the identity bake; the 2 identity checks pass after it. Chromium at 320, 390, 768 and 1440px: one tap opens one tab and sends one click record. Rollback: revert the merge.
+
 ## 2027-01-02 · Live catalogue indexes
 
 Removed the plain status index that stopped SQLite using the partial live indexes, and matched index order to the storefront sorts. Measured on a copy of the live database of 20,311 products: department check on every page 95 ms to about 4 ms, homepage department picks 478 ms to about 6 ms, fashion list 109 ms to under 1 ms, page 401 of fashion 288 ms to about 35 ms. Text search is unchanged. The admin draft count rises from under 1 ms to about 70 ms. The write-ahead log is now cut back to 64 MB after large writes. No product data changes. Rollback: redeploy the previous commit, which recreates its own indexes at start-up.
