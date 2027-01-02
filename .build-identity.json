@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "4987b7ef5046644b8c03088ad4d0aae7577091ce",
+  "commit": "9286f467bd922ee8f3839d83049625bd1ea43a91",
   "branch": "main",
-  "committedAt": "2027-01-02T15:24:23+05:30",
+  "committedAt": "2027-01-02T15:54:37+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T09:54:24.426Z",
+  "generatedAt": "2027-01-02T10:24:37.921Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2568,
-  "digest": "30eac9901c100ab27f770c5007e408460d16aa7c49c87b8735345494f2427c99",
+  "fileCount": 2569,
+  "digest": "5b68c25578456466db8a31bb40b737f74185be9b6652b14e98038eb33b175cb2",
   "files": [
     {
       "p": ".env.example",
@@ -1498,6 +1498,11 @@
     {
       "p": "public/google93dc077b38847e3d.html",
       "h": "0f147ed83ccd5431af3caf1eeb6bda5c790fdaaa2d30dfc54c6f418d14b17407",
+      "s": 53
+    },
+    {
+      "p": "public/googled17ac0686d8b0247.html",
+      "h": "7f506799e6aab739231a04b03c247352fa62ee2cc57330358dde363639b91120",
       "s": 53
     },
     {
