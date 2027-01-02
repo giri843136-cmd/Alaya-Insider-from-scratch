@@ -2,7 +2,7 @@
 
 ## 2027-01-02 · Supplier photo permissions
 
-The owner confirmed that photos from four brands joined through Cuelinks may be used. Added the image hosts for Kama Ayurveda and Forest Essentials, and recorded STRCH and World of Asaya against the Shopify host already on the list. Photos are copied to this site on import.
+The owner confirmed that photos from four brands joined through Cuelinks may be used. Added the image hosts for Kama Ayurveda and Forest Essentials, and recorded STRCH and World of Asaya against the Shopify host already on the list. Photos are copied to this site on import. BIBA, joined through CJ, was added the same day on the owner's confirmation.
 
 ## 2027-01-02 · Phone shopping path
 
