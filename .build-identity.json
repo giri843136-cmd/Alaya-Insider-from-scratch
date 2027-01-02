@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "56fd5ccb521a384136d2341e089f9bfbc12173c9",
-  "branch": "fix/vcommission-product-subid-20270102",
-  "committedAt": "2027-01-02T01:13:04+05:30",
+  "commit": "c0728a82c9ddfc7901edefe9e8ef34ffe5cd537f",
+  "branch": "perf/live-catalogue-indexes-20270102",
+  "committedAt": "2027-01-02T09:34:23+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-01T19:43:05.026Z",
+  "generatedAt": "2027-01-02T04:04:24.025Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2563,
-  "digest": "f9288fc1b29e9a5d6975c0594636e87e74155e2588f6d64155f2316db4b6f531",
+  "fileCount": 2564,
+  "digest": "1b9451c834d1f8af2c877693feb27b2d694f63ee22c7362ee9d4cb95e7aed1c9",
   "files": [
     {
       "p": ".env.example",
@@ -682,8 +682,8 @@
     },
     {
       "p": "docs/CAPACITY-2-LAKH.md",
-      "h": "8da41b48d6e8d737b903a49d163d37f79514c98227683cdb004c99b01f89bdc1",
-      "s": 5776
+      "h": "c63dc36a1836b12aed0c349c0f622d9086754982b34de61a45e33bb4e7f023e3",
+      "s": 5977
     },
     {
       "p": "docs/CATALOGUE-TRUST-2026-12-26.md",
@@ -767,8 +767,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "36a5b8d66b128e2b999ebb6747fcd4ec1b8390bc1329c51aaedf8f3d5d4c2bec",
-      "s": 46234
+      "h": "260774592d0b48e48a6bd08f11a3cf05e982e344cbe730f773e583f62e46d29a",
+      "s": 46907
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -947,8 +947,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "299bb513c80e4cd0893e9d3946e7098c588b3f084ec48da9746db999de9e2086",
-      "s": 26470
+      "h": "edc21ac0e56b87486f7ef357587ec3445303acf070e2735f7999e473f34127ea",
+      "s": 26649
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -10201,6 +10201,11 @@
       "s": 13136
     },
     {
+      "p": "src/lib/__tests__/live-catalogue-indexes.guard.test.ts",
+      "h": "709894dd93e3bf6da60ae6aef6fc61950dded0b8fd1c4202cabedfbd52675bde",
+      "s": 3719
+    },
+    {
       "p": "src/lib/__tests__/live-showroom.test.ts",
       "h": "dfff086b2590fb52e1a4fe2a45a20d714ab4cd3d6cdd2c8e9d35f41966d62bb0",
       "s": 1478
@@ -10667,8 +10672,8 @@
     },
     {
       "p": "src/lib/__tests__/scale-2-lakh.guard.test.ts",
-      "h": "172d26af430213eca4350a6dd19d2dbcce4f899220d8dd28bcd009efa44d1a7c",
-      "s": 5896
+      "h": "f3b0575c301d7645c4c3965393828de7e56e47b4fca5b091f1afd899487493af",
+      "s": 6054
     },
     {
       "p": "src/lib/__tests__/search-behaviour.guard.test.ts",
@@ -11727,8 +11732,8 @@
     },
     {
       "p": "src/lib/db.ts",
-      "h": "2559312883f2074cdfa98baca96a707b9aceca3ad0279552aaff4b179416ddce",
-      "s": 5371
+      "h": "fa1ca61c8da63e4062c6b46d33d56a30dcec4d3323d1043237fcb918f03f4cd5",
+      "s": 5572
     },
     {
       "p": "src/lib/demo-products.ts",
@@ -12432,8 +12437,8 @@
     },
     {
       "p": "src/lib/schema.ts",
-      "h": "7051ae255732bee5ab96b31b20385699a489ac6679ab4d1837fdac7e7fd043fb",
-      "s": 72404
+      "h": "e9c6a226d918dc198de1c8ad45370cbf474b9b939dc0e9a120ae6e7b658d17df",
+      "s": 73660
     },
     {
       "p": "src/lib/search-aliases.ts",
