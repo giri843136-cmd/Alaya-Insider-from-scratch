@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "b79e47942d9310b3027465f0ca1c378bcd16e6ae",
+  "commit": "d1fd71e571ac87698a95fc7c822619f83eb61d96",
   "branch": "main",
-  "committedAt": "2027-01-02T16:05:02+05:30",
+  "committedAt": "2027-01-02T17:02:10+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T10:35:03.041Z",
+  "generatedAt": "2027-01-02T11:32:10.677Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2571,
-  "digest": "bdc3abc5580ea690f151da9079271955319298242f1cceea3f73b70af5cc600a",
+  "fileCount": 2573,
+  "digest": "2968e331c05998653ece3733e6e0292b024d8eb5e9f996f6b30ce066e826f540",
   "files": [
     {
       "p": ".env.example",
@@ -7712,8 +7712,8 @@
     },
     {
       "p": "src/app/admin/analytics/page.tsx",
-      "h": "677187b2b50b08fd1be223342dfad41b419007652e7ed11beb1faaf33564b2fd",
-      "s": 15496
+      "h": "537bd1cfc1a1fedf0c6c00b7e82faeadf05bc8576a75346dd1468659ea9d7bb0",
+      "s": 16084
     },
     {
       "p": "src/app/admin/art/page.tsx",
@@ -7827,8 +7827,8 @@
     },
     {
       "p": "src/app/admin/page.tsx",
-      "h": "6a57ac33a5333b4ed8da013037aee0862a7ec2c74f96d0466353a25614dcb10b",
-      "s": 10750
+      "h": "fa4f0b12043647767f61696d21ae443bd78eb51263485fb16cc1efd2077e9d41",
+      "s": 10758
     },
     {
       "p": "src/app/admin/products/[id]/page.tsx",
@@ -9676,6 +9676,11 @@
       "s": 4524
     },
     {
+      "p": "src/lib/__tests__/click-report.test.ts",
+      "h": "d78f033f403a959e3b6bae4df8cb700dd5ea916f9e4778e09fef745f3aac88f6",
+      "s": 870
+    },
+    {
       "p": "src/lib/__tests__/client-error-report.guard.test.ts",
       "h": "17f1848b4e85bde1640e660a4e83766402a16b3a8551c33120a37588b12c9c99",
       "s": 6119
@@ -10237,8 +10242,8 @@
     },
     {
       "p": "src/lib/__tests__/maintenance-page.guard.test.ts",
-      "h": "49ea1a20c8cc18e9d0cec46f7df371dbde54df6ae3528bbf2bffe298f9c4c4c6",
-      "s": 2356
+      "h": "022eb51df9c6d9292e5631a451d68e49486e06cf707645836782c4238ced1f13",
+      "s": 2559
     },
     {
       "p": "src/lib/__tests__/maison-edit.test.ts",
@@ -11671,6 +11676,11 @@
       "s": 8493
     },
     {
+      "p": "src/lib/click-report.ts",
+      "h": "6cc501db1cd9eb45b78e32a7a436ba18918074747ea3ce1e170db7b9272005e3",
+      "s": 736
+    },
+    {
       "p": "src/lib/client-error-report.ts",
       "h": "7e9ae88021c289d511a7e066f222c4168049fe89be95a946f87a8eb8863ae54c",
       "s": 2567
@@ -12637,8 +12647,8 @@
     },
     {
       "p": "src/lib/supplier-permissions.ts",
-      "h": "0cc8b3ed34bf1a2c6d49fbb317f7656022abfa6e719c9463421e11551d6be170",
-      "s": 3328
+      "h": "bf4174c2905e92aa95925c940e9e47de59c32717303bb3642d4d80e08210d5bf",
+      "s": 3595
     },
     {
       "p": "src/lib/supplier-photo-evidence-snapshot.ts",
