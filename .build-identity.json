@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "d1fd71e571ac87698a95fc7c822619f83eb61d96",
+  "commit": "7866032d6f7fcdf902dddf6a5763870c3eb2b975",
   "branch": "main",
-  "committedAt": "2027-01-02T17:02:10+05:30",
+  "committedAt": "2027-01-02T17:56:00+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T11:32:10.677Z",
+  "generatedAt": "2027-01-02T12:26:01.148Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2573,
-  "digest": "2968e331c05998653ece3733e6e0292b024d8eb5e9f996f6b30ce066e826f540",
+  "fileCount": 2579,
+  "digest": "2a6357e327136c9587b37b55354bf7d0de1f98a469bcc44b53aad0813b053c58",
   "files": [
     {
       "p": ".env.example",
@@ -7587,8 +7587,8 @@
     },
     {
       "p": "src/app/(public)/page.tsx",
-      "h": "1855b55dce6370980f9b9c0c648e5c2661699db55558477aab01defeea81ebde",
-      "s": 30936
+      "h": "717476c6a84994c0e1608283a731d164d32d62d17c64f812f582638141784e44",
+      "s": 30554
     },
     {
       "p": "src/app/(public)/product/[slug]/ProductCTA.tsx",
@@ -7607,8 +7607,8 @@
     },
     {
       "p": "src/app/(public)/product/[slug]/page.tsx",
-      "h": "6509802dc1c1e82ecc251b2290b8757bfe5964c5e2146644bf25996072cdcda7",
-      "s": 32321
+      "h": "65db5dc20f8b34d777d8ab1af1d50c0567731e045520444020a842d9c901dca0",
+      "s": 32438
     },
     {
       "p": "src/app/(public)/products/LoadMore.tsx",
@@ -7652,8 +7652,8 @@
     },
     {
       "p": "src/app/(public)/search/SearchClient.tsx",
-      "h": "e792365bc0230a01f821aeb59a96395820184cbbd81ebf630294e35186df57f1",
-      "s": 17663
+      "h": "c3697a51dc31bd310d059d1ad4577bc123f6e35cd675389ed454d1374e9a23c1",
+      "s": 19051
     },
     {
       "p": "src/app/(public)/search/layout.tsx",
@@ -7852,8 +7852,8 @@
     },
     {
       "p": "src/app/admin/settings/page.tsx",
-      "h": "f59a97e8d3185726641547c84b6f819f22a5f1d322732f468c3c96907513ac42",
-      "s": 15083
+      "h": "39bcfa76dffdd5215261fa316a26c08e99c888927890155362ed7f4337775520",
+      "s": 15212
     },
     {
       "p": "src/app/admin/system-health/page.tsx",
@@ -8542,8 +8542,8 @@
     },
     {
       "p": "src/app/api/search/route.ts",
-      "h": "2017a8687962130f65596627b54703793fc6f39b82ce0ca9a6361ac10583598f",
-      "s": 15320
+      "h": "f969ebd8f7f3c29d833335f301c05b9736109929f1df1151b41af2d8965ac5fc",
+      "s": 17474
     },
     {
       "p": "src/app/api/search/suggest/route.ts",
@@ -8627,8 +8627,8 @@
     },
     {
       "p": "src/app/globals.css",
-      "h": "8439b38888fc6ec5fde9220bab60ecca0f5c38ec54d0e23a507c1f9d74ad757f",
-      "s": 48089
+      "h": "360fce1a8eda687d894ed2c760802944866b28d1e6c560fe556a7e4ba17ae397",
+      "s": 48837
     },
     {
       "p": "src/app/go/[slug]/route.ts",
@@ -8672,8 +8672,8 @@
     },
     {
       "p": "src/app/sitemap-best.xml/route.ts",
-      "h": "1be3beb0e9155b86e8608c4796045631cc01ebc6ff8fb0c758e96fcc7e5ec7fd",
-      "s": 1449
+      "h": "a27e7e9d5c69a16641aa7df7e23fddd10f09e81b436fdcf35f1724c10f41634c",
+      "s": 1515
     },
     {
       "p": "src/app/sitemap-buying-guides.xml/route.ts",
@@ -8907,8 +8907,8 @@
     },
     {
       "p": "src/components/public/BuyingGuideLinks.tsx",
-      "h": "0ef19496496604a11796a1d920eee870530aeafd74e1338f08f066d554a34fac",
-      "s": 1658
+      "h": "1672b5bf54e1dfff9ba3a0a69193e10d7dca2de3cc5175b9ab94ad0d52191284",
+      "s": 1674
     },
     {
       "p": "src/components/public/CategoryShowcase.module.css",
@@ -8919,6 +8919,11 @@
       "p": "src/components/public/CategoryShowcase.tsx",
       "h": "c3b9417ff038024c7bb413bd87ada9048806b0373a7d448203ee8cd8da495df7",
       "s": 7374
+    },
+    {
+      "p": "src/components/public/CheckedPriceTag.tsx",
+      "h": "a336407ce8cad7a5c3d7afba2795de2cf414d5e3e78d7360b113af329aa1c4e3",
+      "s": 512
     },
     {
       "p": "src/components/public/CollectionCard.tsx",
@@ -8957,8 +8962,8 @@
     },
     {
       "p": "src/components/public/DestinationSelector.tsx",
-      "h": "8996df0aead4813e2dba1717b7d493e281b57d267bff4c021ee5d2c6adebf6f2",
-      "s": 11943
+      "h": "31ad9a37af91980b8189823969b55591b1f588a8233ce3d48861b109ab375253",
+      "s": 12256
     },
     {
       "p": "src/components/public/EditorialCover.tsx",
@@ -9022,8 +9027,8 @@
     },
     {
       "p": "src/components/public/ProductCard.tsx",
-      "h": "4416f9588a225bd2ee2e5170cfde92bc2e4b836712b6a308bbdf0cf191e1f637",
-      "s": 10018
+      "h": "283fb3470d08cdf07e9562daac8e4ae721acdd7e3da8fd22528a8efc04fb9bf7",
+      "s": 10139
     },
     {
       "p": "src/components/public/ProductGallery.tsx",
@@ -9037,8 +9042,8 @@
     },
     {
       "p": "src/components/public/ProductRail.tsx",
-      "h": "cf660d6a825d6f5d0effd7fc3f9772b354319c450a73ce86619ec4863aca2632",
-      "s": 10275
+      "h": "ca6d2a2961bc4de43d3de9a2c90e35230315e36ba5b4c36d831e072dcefbc3fa",
+      "s": 10403
     },
     {
       "p": "src/components/public/ReadingProgress.tsx",
@@ -9047,8 +9052,8 @@
     },
     {
       "p": "src/components/public/RecentlyViewed.tsx",
-      "h": "2122337b0123a0fcdf7bd36e78414bd308af486d0d06cf36b39fd306066729fe",
-      "s": 3367
+      "h": "3c68fe5cfc06ecb4f30ecada6bc4cdad60f04322be482555e77cf2b2d99558d1",
+      "s": 3323
     },
     {
       "p": "src/components/public/SavedBadge.tsx",
@@ -9649,6 +9654,11 @@
       "p": "src/lib/__tests__/change-password.test.ts",
       "h": "ed06f2a7ce0d301f4becc196c98e317c911a88cc94b857e1371be3c8aaa3d9cb",
       "s": 4827
+    },
+    {
+      "p": "src/lib/__tests__/checked-price.test.ts",
+      "h": "e95fd3a6a5d99ea061677e28a4e5c5ed02e81b11149e34f36a88d3b9385683be",
+      "s": 2455
     },
     {
       "p": "src/lib/__tests__/chrome-admin.guard.test.ts",
@@ -10731,6 +10741,11 @@
       "s": 2121
     },
     {
+      "p": "src/lib/__tests__/search-relax.test.ts",
+      "h": "038d11ea279631c75f356bf39e63a2612a317a8632b778b369b71170288df02e",
+      "s": 1805
+    },
+    {
       "p": "src/lib/__tests__/search-scale.guard.test.ts",
       "h": "798b2de26485f34666c98207bffe78d5ca93e6b6449fcd188f63cc959757e33b",
       "s": 6501
@@ -11462,8 +11477,8 @@
     },
     {
       "p": "src/lib/amazon-price.ts",
-      "h": "b6e3ed91b05cfe86ef7aa4c5abfa94a9e967e857937c42539c9a5c9a13ee23c1",
-      "s": 17509
+      "h": "e17e56a4ce61efb742989769d1090d0f999c84d7331327ba33401cc246ae5109",
+      "s": 17581
     },
     {
       "p": "src/lib/announcement-season.ts",
@@ -11612,8 +11627,8 @@
     },
     {
       "p": "src/lib/catalogue-selection.ts",
-      "h": "a15ac24271c9e8e3a01b1d69cee73380723f7276be08e5d542819d9cafca7be7",
-      "s": 2406
+      "h": "a08a62ac6f737d0cd2add17be3d9316044693c4e21bad9abf869ad9985bddf10",
+      "s": 2684
     },
     {
       "p": "src/lib/catalogue-snapshot.ts",
@@ -11644,6 +11659,16 @@
       "p": "src/lib/change-password.ts",
       "h": "87640b9463e0ca0f48dcc61e18320673836c37052d9cdc83e36974ab3eb7b048",
       "s": 3453
+    },
+    {
+      "p": "src/lib/checked-price-links.ts",
+      "h": "39c7e76595ab06aa2c530efd249350e504b767881cd0b43e39f7b99d9e4af494",
+      "s": 433
+    },
+    {
+      "p": "src/lib/checked-price.ts",
+      "h": "4df8db3f9913bd442bef337cf8c6927f7186687f662522120a4bc1419b46ba51",
+      "s": 4080
     },
     {
       "p": "src/lib/chrome-defaults.ts",
@@ -12377,8 +12402,8 @@
     },
     {
       "p": "src/lib/products-page-data.ts",
-      "h": "d64fcf3c9c426c11a041bf09f6269fc875b67c3208d72a70be3438c138384bc1",
-      "s": 20143
+      "h": "81aa3219f4e362da141b461d55ccfd60e6a4f1f98f2e3126d8b2ae7567c162a0",
+      "s": 20238
     },
     {
       "p": "src/lib/public-404.ts",
@@ -12417,8 +12442,8 @@
     },
     {
       "p": "src/lib/rail-product.ts",
-      "h": "fb14277089f8ef046f2cf18546fbf19631e3a3573ce36e26e906518e37ec7a93",
-      "s": 3032
+      "h": "47782ec02bc46a6ca3fbe7326d5e1e9c0832581b1ed169ff7634a65773426ad8",
+      "s": 3267
     },
     {
       "p": "src/lib/rate-limit.ts",
@@ -12492,8 +12517,8 @@
     },
     {
       "p": "src/lib/search-budget.ts",
-      "h": "c7fa9e837dccd8381c89245fa428dd7bf587d6b820ac84e7a3854ae2fd9c5847",
-      "s": 1957
+      "h": "e63382b5a10478c42dc619077f42702820ee8de678cbf111cf6bf1e4f201ca4f",
+      "s": 2252
     },
     {
       "p": "src/lib/search-candidates.ts",
@@ -12514,6 +12539,11 @@
       "p": "src/lib/search-logging.ts",
       "h": "585b3f80cba056acfa427baf33bffd051df0975f56749319f5930f886d808a61",
       "s": 2227
+    },
+    {
+      "p": "src/lib/search-relax.ts",
+      "h": "be3fc122ceabc880c85b7d770efcb0757740da5e179e2a5b12f15c1f201b3fb5",
+      "s": 4570
     },
     {
       "p": "src/lib/search-response.ts",
