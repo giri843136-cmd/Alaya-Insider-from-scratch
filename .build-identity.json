@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "10a665ac04e733bbad247ec1b27abb45712e0f63",
+  "commit": "4987b7ef5046644b8c03088ad4d0aae7577091ce",
   "branch": "main",
-  "committedAt": "2027-01-02T14:51:17+05:30",
+  "committedAt": "2027-01-02T15:24:23+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T09:21:17.977Z",
+  "generatedAt": "2027-01-02T09:54:24.426Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2568,
-  "digest": "4a89c67a814b5df3cee0fd7646cdaf76f327b87ca2380e4931bd407f1115d9dc",
+  "digest": "30eac9901c100ab27f770c5007e408460d16aa7c49c87b8735345494f2427c99",
   "files": [
     {
       "p": ".env.example",
@@ -10277,8 +10277,8 @@
     },
     {
       "p": "src/lib/__tests__/marketplace-sync-writer.guard.test.ts",
-      "h": "51cfafd437076e488bbb71395289f983170132b7e94a16e0807b3d2460366e22",
-      "s": 7956
+      "h": "2cf8b7579df768ec038e2dd4a773f0ccc77284114a0f6bcd5abe5365f32709f0",
+      "s": 9076
     },
     {
       "p": "src/lib/__tests__/marketplace-sync.guard.test.ts",
@@ -12102,8 +12102,8 @@
     },
     {
       "p": "src/lib/marketplace-sync/writer.ts",
-      "h": "c1ca81a7b3035ac3a57ac81002dc943a1c151ed1f4ac0ae5a9e20ae9ef7cfe2a",
-      "s": 10468
+      "h": "3b3ecd2c1547f754051077503cf01b1e2aace035cedb5ec0a76d009d7b7e8404",
+      "s": 10951
     },
     {
       "p": "src/lib/mcp-server.ts",
@@ -12622,8 +12622,8 @@
     },
     {
       "p": "src/lib/supplier-permissions.ts",
-      "h": "a10728b63baa59c71b30a1b8363e2b607551004d5ed02eb4bc9e73f40c247117",
-      "s": 3119
+      "h": "0cc8b3ed34bf1a2c6d49fbb317f7656022abfa6e719c9463421e11551d6be170",
+      "s": 3328
     },
     {
       "p": "src/lib/supplier-photo-evidence-snapshot.ts",
