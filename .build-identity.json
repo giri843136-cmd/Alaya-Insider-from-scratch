@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "76929a0bcded703845a70ddd8422b423f3774368",
-  "branch": "perf/live-catalogue-indexes-20270102",
-  "committedAt": "2027-01-02T09:47:01+05:30",
+  "commit": "29671ff4d8e13d6e16ecefd3a53273df0ff45b92",
+  "branch": "feat/travel-organiser-guide-20270102",
+  "committedAt": "2027-01-02T10:08:11+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T04:17:02.813Z",
+  "generatedAt": "2027-01-02T04:38:12.180Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2566,
-  "digest": "a3faa2bdc95b8c2c5c2db752c72df23b5f1fb53638efae0697c519ea9f48d115",
+  "digest": "188921d1f812040e3f56b3cce7709c1fffff8fdd8629ff71d88bdc49619ba5b5",
   "files": [
     {
       "p": ".env.example",
@@ -767,8 +767,8 @@
     },
     {
       "p": "docs/IMPLEMENTATION_LOG.md",
-      "h": "8d280d76ee6ef76b8ef66f4cdc1a5398900f70d35e6a6a343c4596585804ec32",
-      "s": 47413
+      "h": "2e8f1fb3f3129a2478cfe7f31ce7ec0ce29ca7a4800cdc1c134c845a4852afe1",
+      "s": 47643
     },
     {
       "p": "docs/IMPORT-DEPLOY-RUNBOOK.md",
@@ -947,8 +947,8 @@
     },
     {
       "p": "docs/TEST_RESULTS.md",
-      "h": "e96f2b9d0af7ef8ecac8e8aa768d4910a5c09496f928bc9865b0fc6951e9860f",
-      "s": 26843
+      "h": "c3dad6620a86fdcf2761831fdb238c45106660c44c5cb76cce624fb5804839c5",
+      "s": 26990
     },
     {
       "p": "docs/TRACKIER-CAMPAIGNS.md",
@@ -9807,8 +9807,8 @@
     },
     {
       "p": "src/lib/__tests__/demand-guides.test.ts",
-      "h": "1d106f6da6dab8c98a1385bb0ac56de9db9af97929b73e61ab42bb7603fc38aa",
-      "s": 2695
+      "h": "61dd3a9dfe0378c739b338ff37f2f1cc83c34114d1f039d9e88194f31dca757a",
+      "s": 2840
     },
     {
       "p": "src/lib/__tests__/demo-products.test.ts",
@@ -11552,8 +11552,8 @@
     },
     {
       "p": "src/lib/buying-notes.ts",
-      "h": "be237035dc165cf8ea7eaa6dbb360809a6068580077f8af1340f4d6ec7828bec",
-      "s": 14506
+      "h": "21d5e5742396f73004ab830b333a4b29d4c574ae91b7675108cb7147b8d59966",
+      "s": 16726
     },
     {
       "p": "src/lib/catalogue-controls.ts",
@@ -12532,8 +12532,8 @@
     },
     {
       "p": "src/lib/shopping-guides.ts",
-      "h": "e1130525fa7506df3d209ee4d4d9e5df7d5500eb0de4e7f06bb130a4730ce883",
-      "s": 7384
+      "h": "40efe684b19aeaef8c8edd0ca04982ac7856dab133891be313c6e7e23d48cf69",
+      "s": 7505
     },
     {
       "p": "src/lib/shopping-markets.ts",
