@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "9966ca2ad164fb5fe4c754e02d05014b1743df96",
+  "commit": "e0a12bb5e7701e40e5119760af0e55badc81115e",
   "branch": "main",
-  "committedAt": "2027-01-02T18:15:15+05:30",
+  "committedAt": "2027-01-02T18:31:03+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T12:45:16.418Z",
+  "generatedAt": "2027-01-02T13:01:03.574Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2580,
-  "digest": "a7d376901153f597941b70a14a1053245af71d896532dc91488dc20e7b8c7f63",
+  "fileCount": 2581,
+  "digest": "af3666a9b4651473a8c2873e2436fc4a3b3698a50662a7630e760d3b8f303a98",
   "files": [
     {
       "p": ".env.example",
@@ -8117,8 +8117,8 @@
     },
     {
       "p": "src/app/api/admin/products/[id]/route.ts",
-      "h": "59701bf7a3f45a6e154ff5aed1ffb8b1cc29f91044b12c4556e191a25ee1df1b",
-      "s": 18837
+      "h": "df40e6964eb7c56969bc683a7458eb4bb2a430ed70645b53347534156803787e",
+      "s": 19222
     },
     {
       "p": "src/app/api/admin/products/apply-amazon-fixes/route.ts",
@@ -9657,8 +9657,8 @@
     },
     {
       "p": "src/lib/__tests__/checked-price.test.ts",
-      "h": "e95fd3a6a5d99ea061677e28a4e5c5ed02e81b11149e34f36a88d3b9385683be",
-      "s": 2455
+      "h": "54e6abdc692a48efe4d3f9e24b809db35094d1dadceda3a4d6530abfd8f9a351",
+      "s": 3916
     },
     {
       "p": "src/lib/__tests__/chrome-admin.guard.test.ts",
@@ -11632,8 +11632,8 @@
     },
     {
       "p": "src/lib/catalogue-selection.ts",
-      "h": "11b6fadbd321913fde6ed2b3f58ceb08203587d260fb040c5cb9a056f9ac9f9a",
-      "s": 3612
+      "h": "e553bf4028d0cdb43fb2b0b46d488ad2b08b237a01074a2ad22c964ae86f1b9c",
+      "s": 3626
     },
     {
       "p": "src/lib/catalogue-snapshot.ts",
@@ -11672,8 +11672,8 @@
     },
     {
       "p": "src/lib/checked-price.ts",
-      "h": "4df8db3f9913bd442bef337cf8c6927f7186687f662522120a4bc1419b46ba51",
-      "s": 4080
+      "h": "e908cbeba29a7718d13cf271435f6ef5f65492b1e680b00dcb45e07044a617ef",
+      "s": 5063
     },
     {
       "p": "src/lib/chrome-defaults.ts",
@@ -12344,6 +12344,11 @@
       "p": "src/lib/populate-product-content.ts",
       "h": "f53cb3cc067ace66dc96383fc2b41c5221b00b5e8fadaee97ed714a41e56603c",
       "s": 11755
+    },
+    {
+      "p": "src/lib/price-check-date.ts",
+      "h": "2859a7e8c594da9a753c62542feb79475fbd8985c6876bd8dd0ba5a34937806b",
+      "s": 1533
     },
     {
       "p": "src/lib/price-format.ts",
