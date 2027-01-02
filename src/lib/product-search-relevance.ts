@@ -133,7 +133,7 @@ const TYPE_RULES: Record<string, TypeRule> = {
   // 2027-01-02, measured live: 'heels' led with suitcases on '8 Wheels', 'ring'
   // with sweaters that have a metal ring trim, 'jeans' with denim skirts and
   // 't shirt' with midi dresses.
-  ring: {excluded: [...OTHER_GARMENTS,'top','tops','set','sets','leggings','shirt','shirts','bra','pants','trousers','shorts','camisole','ring light','ring lights','key ring','ring holder','ring stand','ring box','spaghetti'], categoryNames: []},
+  ring: {excluded: [...OTHER_GARMENTS,'top','tops','set','sets','leggings','shirt','shirts','bra','pants','trousers','shorts','camisole','ring light','ring lights','key ring','sandal','sandals','slipper','slippers','flats','chappal','chappals','ring holder','ring stand','ring box','spaghetti'], categoryNames: []},
   heel: {excluded: ['heel pad','heel pads','heel cushion','heel cream','heel balm','heel socks','sock','socks','cracked heel','cracked heels'], categoryNames: []},
   jean: {excluded: [...OTHER_GARMENTS,'shorts','short','shirt','shirts','top','tops','vest','bag','bags','belt'], categoryNames: []},
   tshirt: {excluded: [...OTHER_GARMENTS,'lounge','pajama','pajamas','pyjama','pyjamas','nightwear'], categoryNames: []},

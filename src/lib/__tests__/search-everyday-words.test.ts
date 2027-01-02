@@ -5,6 +5,7 @@ test.each([
   ['heels', 'American Tourister Airconic 2.0 Grey 8 Wheels Trolley', false],
   ['heels', 'Womens Black Casual Thong Block Heels', true],
   ['ring', 'High Neck Long Sleeve Beaded Knit Sweater Hollow Ring Detail', false],
+  ['ring', 'Bata Comfit Womens Beige Toe Ring Sandals', false],
   ['ring', 'Mia by Tanishq 14k Yellow Gold Ring for Women', true],
   ['rings', 'Silver Toned Adjustable Ring', true],
   ['jeans', 'Womens Vintage Denim Jacket Jeans Collar', false],
