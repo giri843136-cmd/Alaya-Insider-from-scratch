@@ -50,6 +50,18 @@ export default function Header({
     }
     return false;
   };
+  const rail = useRef<HTMLDivElement>(null);
+  function moveRail(direction: number) {
+    const row = rail.current;
+    if (!row) return;
+    const end = row.scrollWidth - row.clientWidth;
+    const atEdge = direction > 0 ? row.scrollLeft >= end - 1 : row.scrollLeft < 1;
+    row.scrollTo({
+      left: atEdge ? (direction > 0 ? 0 : end) : row.scrollLeft + direction * row.clientWidth * 0.7,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth',
+    });
+  }
+
   const [scrolled, setScrolled] = useState(false);
   const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -230,7 +242,8 @@ export default function Header({
 
       {/* ── Row 2 — department navigation ─────────────────────────────── */}
       <div className="chrome-nav">
-        <div className="container-page flex h-10 items-center gap-0.5 overflow-x-auto no-scrollbar">
+        <button type="button" className="nav-shift" aria-label="Previous shopping links" onClick={() => moveRail(-1)}>‹</button>
+        <div ref={rail} className="container-page flex h-10 items-center gap-0.5 overflow-x-auto no-scrollbar">
           <button
             type="button"
             id="department-trigger"
@@ -272,6 +285,7 @@ export default function Header({
             </Link>
           ))}
         </div>
+        <button type="button" className="nav-shift" aria-label="More shopping links" onClick={() => moveRail(1)}>›</button>
       </div>
 
       {/* Department panel — the full list behind "All". */}

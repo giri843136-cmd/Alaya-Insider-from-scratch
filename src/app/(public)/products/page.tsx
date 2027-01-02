@@ -111,7 +111,7 @@ export default async function ProductsPage({ searchParams }: Props) {
   const data = await getProductsPageData({...query, store});
   const facets = getFilterFacets();
   const filterChoices = catalogueFilterChoices(facets);
-  const total = data.total;
+  const total = data.total.toLocaleString('en-US');
 
   const hasFilters = Boolean(
     Object.keys(query.refinements).length || query.search || query.category || query.brand || query.minPrice ||
@@ -219,9 +219,8 @@ export default async function ProductsPage({ searchParams }: Props) {
     <div className="container-page catalogue-page py-8 sm:py-10">
       <Breadcrumbs items={[{ label: 'Products' }]} />
 
-      <header className="mb-8 flex flex-col gap-5 border-b border-line pb-7 sm:flex-row sm:items-end sm:justify-between">
+      <header className="mb-4 flex flex-col gap-5 border-b border-line pb-4 sm:mb-8 sm:pb-7 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <span className="section-eyebrow">The catalogue</span>
           <h1 className="shop-h1">Products</h1>
           {/* THE COUNT: server data — real with JS on, off, or crawler-only. */}
           <p className="mt-2 text-sm text-ink-muted">{total} curated products</p>

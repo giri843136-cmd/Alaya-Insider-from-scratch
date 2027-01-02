@@ -82,25 +82,24 @@ export default function ConsentAnalytics({ gaId, nonce }: { gaId: string; nonce?
         <div
           role="dialog"
           aria-label="Analytics choice"
-          className="fixed inset-x-0 bottom-0 z-50 border-t border-gray-200 bg-white/95 px-4 py-3 backdrop-blur"
+          className="fixed inset-x-0 bottom-0 z-50 border-t border-[#ded5c9] bg-[#fffdf9] px-3 py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]"
         >
-          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-3">
-            <p className="text-xs leading-snug text-gray-600">
-              We would like to measure how the site is used so we can improve it. Nothing is
-              collected unless you agree — declining changes nothing about how the site works.
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-center gap-2 sm:gap-5">
+            <p className="min-w-[140px] flex-1 text-xs leading-snug text-[#42392e] sm:flex-none">
+              Allow optional analytics to help us improve the shop?
             </p>
             <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => decide('denied')}
-                className="rounded-md border border-gray-200 px-3 py-1.5 text-xs text-gray-600 hover:border-gray-300"
+                className="min-h-11 rounded-full border border-[#8b7967] px-3 text-xs text-[#32281e] hover:bg-[#f1e8dc]"
               >
                 Decline
               </button>
               <button
                 type="button"
                 onClick={() => decide('granted')}
-                className="rounded-md bg-accent px-3 py-1.5 text-xs text-white hover:bg-accent-light"
+                className="min-h-11 rounded-full border border-[#8b7967] px-3 text-xs text-[#32281e] hover:bg-[#f1e8dc]"
               >
                 Agree
               </button>

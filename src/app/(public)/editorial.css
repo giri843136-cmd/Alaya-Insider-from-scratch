@@ -94,7 +94,7 @@ body .storefront .chrome-link {
   padding-inline: 4px;
 }
 body .storefront .chrome-link:hover,
-body .storefront .chrome-link[href='/showroom'] {
+body .storefront .chrome-link:focus-visible {
   color: #794922;
   text-decoration: underline;
   text-underline-offset: 6px;
@@ -851,16 +851,56 @@ body .storefront .shop-card a.outfit-card-link:hover{background:#dfccb2}
 
 /* Cinematic revision: maintain readable hero actions without overlapping the
    editorial photography. Lighter image and no scene rendering above the fold. */
-.studio-tagline{margin:0 0 18px;font-size:clamp(14px,1.2vw,19px);line-height:1.5;color:#3d3025}
 @media(min-width:761px){
   .studio-cover[data-slide='0'] .studio-copy{max-width:50%;padding-bottom:58px}
-  body .storefront .studio-cover[data-slide='0'] .studio-copy h1{font-size:clamp(38px,4.6vw,92px)}
+  body .storefront .studio-cover[data-slide='0'] .studio-copy h1{font-size:clamp(34px,4.55vw,92px)}
   .studio-cover[data-slide='0'] .studio-actions{max-width:100%}
 }
 @media(max-width:760px){
-  body .storefront .studio-cover[data-slide='0'] .studio-copy h1{font-size:clamp(36px,10vw,58px)}
-  .studio-tagline{margin-bottom:13px}
+  body .storefront .studio-cover[data-slide='0'] .studio-copy h1{font-size:clamp(31px,10vw,58px)}
   /* Three direct hotspots at this width; remaining departments have
      immediately available HTML navigation below the hero. */
   .studio-cover[data-slide='0'] .studio-pin:nth-of-type(n+4){display:none}
+}
+
+/* Keep the department destination below the sticky search and navigation. */
+body .storefront #universe { scroll-margin-top: 150px; }
+body .storefront .shop-card .card-label { min-width: 0; }
+body .storefront .shop-card .card-label p { letter-spacing: .09em; }
+body .storefront .shop-card .card-styling a { min-height: 44px; padding-inline: 5px; }
+@media (max-width: 760px) {
+  body .storefront .catalogue-page { padding-top: 16px; }
+  body .storefront .catalogue-page > header > div:first-child {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 14px;
+  }
+  body .storefront .catalogue-page > header .shop-h1 { margin-block: 0; }
+  body .storefront .studio-cover .studio-actions { gap: 8px; }
+  body .storefront .studio-cover .studio-action { padding-inline: clamp(10px, 3.4vw, 20px); }
+  body .storefront .studio-cover .studio-steps button { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 1023px) {
+  /* A single full-width brand or category instead of two clipped labels. */
+  body .storefront .shop-card .card-label > :not(:first-child) { display: none; }
+}
+body .storefront .nav-shift { display: none; }
+@media (min-width: 640px) {
+  body .storefront .chrome-nav { display: flex; align-items: center; }
+  body .storefront .chrome-nav > div {
+    flex: 1;
+    min-width: 0;
+    padding-inline: 12px;
+    mask-image: linear-gradient(90deg, transparent, #000 12px, #000 calc(100% - 24px), transparent);
+  }
+  body .storefront .nav-shift {
+    display: grid;
+    place-items: center;
+    flex: 0 0 44px;
+    min-height: 44px;
+    color: #573d26;
+    font: 24px/1 var(--font-sans);
+  }
+  body .storefront .nav-shift:hover { background: #f2e7d8; }
 }
