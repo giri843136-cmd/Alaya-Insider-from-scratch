@@ -132,7 +132,7 @@ export default function AdminDashboard() {
           { label: 'Total Articles', value: stats.totalArticles },
           { label: 'Subscribers', value: stats.subscribers },
           { label: 'Clicks Today', value: stats.clicksToday },
-          { label: 'Clicks This Week', value: stats.clicksWeek },
+          { label: 'Clicks in past 168 hours', value: stats.clicksWeek },
           { label: 'Global Clicks', value: stats.globalClicks },
           { label: 'India Clicks', value: stats.indiaClicks },
         ].map((s, i) => (
