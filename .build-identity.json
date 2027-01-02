@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "3fb7335586159cb67d357d9d2680a1608f012279",
+  "commit": "a0252d0b19069ecc8b415748de7a6a8576d1d69d",
   "branch": "main",
-  "committedAt": "2027-01-02T18:35:37+05:30",
+  "committedAt": "2027-01-02T18:47:47+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T13:05:37.809Z",
+  "generatedAt": "2027-01-02T13:17:47.908Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2581,
-  "digest": "3e26af80854448485fb3f1e5a1b3a2cb739022a14a77662a0662a90074812310",
+  "digest": "9cdb4c2649a23c6c5ccd8b71a9eb037cbc0f2ffc68a2e15ad4a2a65133cd7ee8",
   "files": [
     {
       "p": ".env.example",
@@ -8542,8 +8542,8 @@
     },
     {
       "p": "src/app/api/search/route.ts",
-      "h": "d29df4b974af91e39d59f3beecbadb6c7694f9cb374cd3297b4c3834553ac214",
-      "s": 17536
+      "h": "abc5e1b92d932d24ef236ac578868ad6775919f964c7abeb3eaa6402d5ffc039",
+      "s": 17587
     },
     {
       "p": "src/app/api/search/suggest/route.ts",
@@ -9657,8 +9657,8 @@
     },
     {
       "p": "src/lib/__tests__/checked-price.test.ts",
-      "h": "ea96d357860803ccc30bb3dcc85a45d8f5450a9dc268d1b6229f0f37bebf16fd",
-      "s": 4427
+      "h": "5fe89253ece1ccb3e5fb1e81885bcb4a1f26f88e5e1970c66c904a2fc2ad88f6",
+      "s": 4673
     },
     {
       "p": "src/lib/__tests__/chrome-admin.guard.test.ts",
@@ -10737,8 +10737,8 @@
     },
     {
       "p": "src/lib/__tests__/search-limit.guard.test.ts",
-      "h": "91d94e2a1b9b02eeb683c542406c7789a699026241b055730f1d7a1bda2b86dc",
-      "s": 10146
+      "h": "d3e2ae8a1b8ee0ac8c2448a2ef76716397ddfae8bc3c534dca9854b3c51fe663",
+      "s": 10169
     },
     {
       "p": "src/lib/__tests__/search-logging.test.ts",
@@ -10842,8 +10842,8 @@
     },
     {
       "p": "src/lib/__tests__/shopping-release.test.ts",
-      "h": "7328070d76a84661f664f454d8e48f566382d419342b89715aa3651903064065",
-      "s": 9040
+      "h": "79af30c8b79ef4ff4caacd1fa686ae6d7a84e6999ab6bb70c5c0a358f9a6d41e",
+      "s": 9062
     },
     {
       "p": "src/lib/__tests__/sitemap-best.test.ts",
@@ -11672,8 +11672,8 @@
     },
     {
       "p": "src/lib/checked-price.ts",
-      "h": "e4bcccb956cb49abe2eed6df34c52f49bcb90a8cd331f079c7e6cac8d8733342",
-      "s": 5688
+      "h": "fa3e69722d000eb0e0abc22f19109e28a0530ce7ad8c533866f758edccf61cee",
+      "s": 5726
     },
     {
       "p": "src/lib/chrome-defaults.ts",
@@ -12402,8 +12402,8 @@
     },
     {
       "p": "src/lib/product-search-relevance.ts",
-      "h": "7111f6611640ae8a8efa0fceff2e8e1f419b03973bafcfcd6731b0384809922e",
-      "s": 40391
+      "h": "749e1779e09c34d7076ea9941d749c9cee76af1e5fb9a3129a6334e4c1cc3e3c",
+      "s": 40731
     },
     {
       "p": "src/lib/product-write-validation.ts",
@@ -12412,8 +12412,8 @@
     },
     {
       "p": "src/lib/products-page-data.ts",
-      "h": "81aa3219f4e362da141b461d55ccfd60e6a4f1f98f2e3126d8b2ae7567c162a0",
-      "s": 20238
+      "h": "0763d9040e28122337653ec4998e89a444eb03e5ac46471d8cda52400b35f6bc",
+      "s": 20289
     },
     {
       "p": "src/lib/public-404.ts",
