@@ -37,6 +37,16 @@ export function itemMetrics(slug:unknown,path:unknown){
   if(!id)return null;
   return {item_list_id:shoppingSurface(path),funnel_item_id:id,items:[{item_id:id}]};
 }
+/** A save or comparison the shopper made. Removals are not reported. */
+export function recordListAction(action:'add_to_wishlist'|'add_to_compare',slug:unknown):boolean{
+  if(typeof window==='undefined')return false;
+  const data=itemMetrics(slug,window.location.pathname);
+  return data?recordShoppingEvent(action,data):false;
+}
+/** A newsletter form the server accepted. Not a confirmed subscription, and never the address. */
+export function recordNewsletterRequest(form:unknown):boolean{
+  return recordShoppingEvent('newsletter_request',{form:typeof form==='string'&&/^[a-z0-9_-]{1,40}$/i.test(form)?form:'other'});
+}
 export function recordShoppingEvent(event:string,data:Record<string,unknown>):boolean{
   if(typeof window==='undefined')return false;
   try{

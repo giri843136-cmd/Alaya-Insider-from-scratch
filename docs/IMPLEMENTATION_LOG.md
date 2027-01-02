@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 2027-01-02 · Brand pages, empty searches and shopper actions
+
+Brand pages now state their live product count and departments in the title and description, link to each department and publish CollectionPage data for the products shown. A search with no results offers departments that hold products. Consented analytics now records add_to_wishlist, add_to_compare and newsletter_request, which means a form was accepted and not that a subscription was confirmed. No product, link or attribution change.
+
 ## 2026-12-26 · Catalogue photo matching
 
 Prepared local subject-shape-63 vectors for 85 verified supplier photos. Resolve only on a matching published slug and source. Current cached vector takes priority.
