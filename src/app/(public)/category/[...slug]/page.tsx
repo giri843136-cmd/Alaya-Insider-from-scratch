@@ -1,3 +1,4 @@
+import { SEARCH_CONFIRMED_ORDER } from '@/lib/product-search-relevance';
 import { listingPhoto } from '@/lib/supplier-photo-lookup';
 import { notFound, redirect, permanentRedirect } from 'next/navigation';
 import type { CSSProperties } from 'react';
@@ -247,7 +248,7 @@ export default async function CategoryPage({ params, searchParams }: CategoryPro
     LEFT JOIN brands b ON p.brand_id = b.id
     LEFT JOIN categories c ON p.category_id = c.id
     WHERE ${scope}
-    ORDER BY p.is_featured DESC, p.created_at DESC, p.id ASC
+    ORDER BY p.is_featured DESC, ${SEARCH_CONFIRMED_ORDER}, p.created_at DESC, p.id ASC
     LIMIT ? OFFSET ?
   `).all(...bindings, PER_PAGE, offset) as any[];
   if (page > 1 && !products.length) notFound();

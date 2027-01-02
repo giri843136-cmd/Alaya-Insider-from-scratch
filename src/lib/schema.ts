@@ -444,6 +444,8 @@ export function initializeDatabase() {
   // price_updated_at already exists on fresh databases (schema above); older
   // hosts may lack it.
   try { db.exec(`ALTER TABLE products ADD COLUMN price_updated_at TEXT`); } catch {}
+  // Department pages: featured, then listings a shop has confirmed, then newest.
+  db.exec(`CREATE INDEX IF NOT EXISTS idx_products_live_confirmed ON products(is_featured DESC, (CASE WHEN COALESCE(price_updated_at, '') <> '' THEN 0 ELSE 1 END), created_at DESC, id, category_id, subcategory_id) WHERE status = 'published' AND deleted_at IS NULL`);
   /*
    * THE FEED SNAPSHOT.
    *
