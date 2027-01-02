@@ -123,13 +123,17 @@ describe('partial indexes exist for the live-catalogue queries', () => {
     'idx_products_live_category',
     'idx_products_live_subcategory',
     'idx_products_live_brand',
-    'idx_products_live_created',
+    'idx_products_live_newest',
+    'idx_products_live_listing',
+    'idx_products_live_editors',
+    'idx_products_live_clicked',
+    'idx_products_live_slug',
   ])('%s', (name) => {
     expect(schema).toContain(name);
   });
 
   it('every one of them is partial on live rows', () => {
-    const lines = schema.split('\n').filter((l) => l.includes('idx_products_live_'));
+    const lines = schema.split('\n').filter((l) => l.includes('CREATE INDEX') && l.includes('idx_products_live_'));
     expect(lines.length).toBeGreaterThanOrEqual(4);
     for (const line of lines) expect(line).toContain("deleted_at IS NULL");
   });

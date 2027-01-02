@@ -1,5 +1,9 @@
 # Implementation log — ALAYA INSIDER
 
+## 2027-01-02 · Live catalogue indexes
+
+Removed the plain status index that stopped SQLite using the partial live indexes, and matched index order to the storefront sorts. Measured on a copy of the live database of 20,311 products: department check on every page 95 ms to about 4 ms, homepage department picks 478 ms to about 6 ms, fashion list 109 ms to under 1 ms, page 401 of fashion 288 ms to about 35 ms. Text search is unchanged. The admin draft count rises from under 1 ms to about 70 ms. The write-ahead log is now cut back to 64 MB after large writes. No product data changes. Rollback: redeploy the previous commit, which recreates its own indexes at start-up.
+
 ## 2026-12-26 · Catalogue photo matching
 
 Prepared local subject-shape-63 vectors for 85 verified supplier photos. Resolve only on a matching published slug and source. Current cached vector takes priority.
