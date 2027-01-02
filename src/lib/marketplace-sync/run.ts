@@ -28,7 +28,7 @@ import {
   describeFeed, fetchVcommissionFeed, vcommissionFeedUrl,
 } from './vcommission-adapter';
 import { chooseSnapshot, latestSnapshot } from './snapshot';
-import { readFeedMirror } from './feed-mirror';
+import { MIRROR_ORIGIN, readFeedMirror } from './feed-mirror';
 import { SYNC_CADENCE } from './vcommission-adapter';
 import {
   findSource, sourceBlockedReason, vcommissionCampaign, type MarketplaceSource,
@@ -227,11 +227,22 @@ export async function runSourceSync(options: RunOptions): Promise<SourceRunResul
     source: source.slug,
     idColumn: source.idColumn,
     dryRun: options.dryRun === true,
+    priceAsOf: snapshot.fetchedAt,
     // Never silently process the same first 2,000 rows of a larger source.
     // The selected source and matching supplier IDs bound the writes; callers
     // may still request a smaller explicit limit for a diagnostic.
     limit: options.limit ?? tracked,
   });
+
+  // This file lists everything the shop has in the campaign. A product it no
+  // longer lists has no confirmed price, so its old one stops being shown. Only
+  // the date is cleared (the ledger keeps it); the product page stays.
+  if (snapshot.origin === MIRROR_ORIGIN && options.dryRun !== true && report.matched > 0 && report.errors.length === 0) {
+    getDb().prepare(`UPDATE products SET price_updated_at = NULL
+      WHERE deleted_at IS NULL AND sync_source = ? AND price_updated_at < ?
+        AND INSTR(LOWER(COALESCE(india_affiliate_url, '') || ' ' || COALESCE(global_affiliate_url, '')), ?) > 0`)
+      .run(source.slug, snapshot.fetchedAt, `${source.slug}.com`);
+  }
 
   if (report.matched === 0 && tracked > 0) report.errors.push('No tracked product IDs matched this feed; nothing updated.');
   return {

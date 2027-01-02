@@ -61,6 +61,7 @@ describe('the price file the owner downloaded', () => {
 
   it('updates only our products and keeps the date the network made the file', async () => {
     const m = manifest();
+    getDb().prepare("UPDATE products SET price_updated_at = ? WHERE id = 'c'").run(ago(40));
     global.fetch = serve(m);
     const r = await runSourceSync({ source: 'tatacliq' });
     expect(r).toMatchObject({ ok: true, changed: 1, tracked: 3 });
@@ -69,6 +70,9 @@ describe('the price file the owner downloaded', () => {
     const stored = latestSnapshot('tatacliq')!;
     expect(stored.fetchedAt).toBe(m.generatedAt);
     expect(stored.rowCount).toBe(2);
+    expect((getDb().prepare("SELECT price_updated_at d FROM products WHERE id='b'").get() as any).d).toBe(m.generatedAt);
+    // No longer listed: the product stays, its old price is no longer confirmed.
+    expect((getDb().prepare("SELECT price_updated_at d, status FROM products WHERE id='c'").get() as any)).toEqual({ d: null, status: 'published' });
 
     // The next pass sees the same file and does not download it again.
     const again = serve(m);

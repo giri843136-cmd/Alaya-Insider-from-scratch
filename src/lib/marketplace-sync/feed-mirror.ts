@@ -21,6 +21,9 @@ import getDb from '../db';
 import type { MarketplaceSource } from './sources';
 import { SYNC_CADENCE } from './vcommission-adapter';
 
+/** Marks a snapshot that holds the shop's complete list. */
+export const MIRROR_ORIGIN = 'owner-downloaded-feed';
+
 const MAX_PACKED = 24 * 1024 * 1024;
 const MAX_PLAIN = 128 * 1024 * 1024;
 const HOUR_MS = 3_600_000;
@@ -104,7 +107,7 @@ export async function readFeedMirror(
     const kept = keepTracked(gunzipSync(packed, { maxOutputLength: MAX_PLAIN }).toString('latin1'), trackedIds(source), manifest.campaignId);
     if (kept.scanned !== manifest.rows) return { ok: false, reason: 'the saved price file has the wrong number of rows' };
     if (kept.rowCount === 0) return { ok: false, reason: 'the saved price file has none of our products' };
-    return { ok: true, body: kept.body, rowCount: kept.rowCount, generatedAt: manifest.generatedAt, origin: 'owner-downloaded-feed' };
+    return { ok: true, body: kept.body, rowCount: kept.rowCount, generatedAt: manifest.generatedAt, origin: MIRROR_ORIGIN };
   } catch (e) {
     return { ok: false, reason: `the saved price file could not be read (${String((e as Error)?.message || e).slice(0, 120)})` };
   }

@@ -33,6 +33,8 @@ export type SyncOptions = {
   /** How the external id is stored on our rows (products.india_asin, sku, slug). */
   idColumn?: string;
   now?: () => Date;
+  /** When the feed's prices were true (ISO). A replay must not make them look newer. */
+  priceAsOf?: string;
 };
 
 type Db = ReturnType<typeof getDb>;
@@ -99,6 +101,7 @@ export function reconcileFeed(
   const db = getDb();
   const { source, limit = 2000, dryRun = false, idColumn = 'sku' } = options;
   const nowIso = (options.now ?? (() => new Date()))().toISOString();
+  const priceAsOf = options.priceAsOf ?? nowIso;
   const report = emptyReport(source);
 
   report.read = feedRows.length;
@@ -146,12 +149,12 @@ export function reconcileFeed(
         || plan.action === 'now-out-of-stock' || plan.action === 'back-in-stock';
 
       if (changed) {
-        writeRow.run(plan.price, plan.previousPrice, plan.availability, nowIso, currency, currency, plan.productId);
+        writeRow.run(plan.price, plan.previousPrice, plan.availability, priceAsOf, currency, currency, plan.productId);
       } else if (plan.action === 'same' && fact.price !== null) {
         // price_updated_at is the price's as-of date, not the deal's change date.
         // A freshly confirmed unchanged price must not look stale in admin.
         // The ledger's changed_at remains unchanged, so no false price drop.
-        writeConfirmedPrice.run(nowIso, plan.availability, plan.availability, currency, currency, plan.productId);
+        writeConfirmedPrice.run(priceAsOf, plan.availability, plan.availability, currency, currency, plan.productId);
       }
       writeLedger.run(
         plan.productId, source, fact.externalId,
