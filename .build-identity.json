@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "e0a12bb5e7701e40e5119760af0e55badc81115e",
+  "commit": "3fb7335586159cb67d357d9d2680a1608f012279",
   "branch": "main",
-  "committedAt": "2027-01-02T18:31:03+05:30",
+  "committedAt": "2027-01-02T18:35:37+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T13:01:03.574Z",
+  "generatedAt": "2027-01-02T13:05:37.809Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
   "fileCount": 2581,
-  "digest": "af3666a9b4651473a8c2873e2436fc4a3b3698a50662a7630e760d3b8f303a98",
+  "digest": "3e26af80854448485fb3f1e5a1b3a2cb739022a14a77662a0662a90074812310",
   "files": [
     {
       "p": ".env.example",
@@ -9657,8 +9657,8 @@
     },
     {
       "p": "src/lib/__tests__/checked-price.test.ts",
-      "h": "54e6abdc692a48efe4d3f9e24b809db35094d1dadceda3a4d6530abfd8f9a351",
-      "s": 3916
+      "h": "ea96d357860803ccc30bb3dcc85a45d8f5450a9dc268d1b6229f0f37bebf16fd",
+      "s": 4427
     },
     {
       "p": "src/lib/__tests__/chrome-admin.guard.test.ts",
@@ -11672,8 +11672,8 @@
     },
     {
       "p": "src/lib/checked-price.ts",
-      "h": "e908cbeba29a7718d13cf271435f6ef5f65492b1e680b00dcb45e07044a617ef",
-      "s": 5063
+      "h": "e4bcccb956cb49abe2eed6df34c52f49bcb90a8cd331f079c7e6cac8d8733342",
+      "s": 5688
     },
     {
       "p": "src/lib/chrome-defaults.ts",
