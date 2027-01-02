@@ -9,7 +9,7 @@
  *   - no Amazon link on the product (Amazon's rules forbid stored prices);
  *   - a real amount in INR or USD with the date it was confirmed;
  *   - confirmed within CHECKED_PRICE_DAYS, and the item is not out of stock;
- *   - one market only, so the amount cannot sit beside the wrong shop.
+ *   - one shop only, so the amount cannot sit beside the wrong one.
  * Anything else shows no number at all.
  */
 import getDb from './db';
@@ -38,6 +38,15 @@ function feedDates(db: ReturnType<typeof getDb>): Map<string, number> {
   } catch { return new Map(); }
 }
 
+/** The retailer page behind a tracking link, without its query string. */
+function shopPage(link: unknown): string {
+  try {
+    const url = new URL(String(link || ''));
+    const target = new URL(url.searchParams.get('url') || url.searchParams.get('ulp') || url.href);
+    return target.hostname + target.pathname;
+  } catch { return ''; }
+}
+
 export function checkedPricesEnabled(): boolean {
   try {
     const row = getDb().prepare('SELECT value FROM site_settings WHERE key = ?').get(CHECKED_PRICE_SETTING) as { value?: string } | undefined;
@@ -49,7 +58,12 @@ export function checkedPrice(row: PricedRow, now = Date.now(), feeds: Map<string
   const amount = Number(row.current_price);
   const currency = String(row.currency || '').toUpperCase();
   if (!(amount > 0) || !['INR', 'USD'].includes(currency) || row.availability === 'out_of_stock' || row.conflict) return null;
-  if (Boolean(row.india_active) === Boolean(row.global_active)) return null;
+  if (!row.india_active && !row.global_active) return null;
+  // Listed for both markets: fine only when both open the very same shop page.
+  if (row.india_active && row.global_active) {
+    const india = shopPage(row.india_affiliate_url), world = shopPage(row.us_affiliate_url || row.global_affiliate_url);
+    if (!india || india !== world) return null;
+  }
   const links = [row.india_affiliate_url, row.global_affiliate_url, row.us_affiliate_url, row.affiliate_url];
   if (links.some(isAmazonUrl) || /amazon\.|amzn\./i.test(JSON.stringify(row.additional_retailers ?? ''))) return null;
   const raw = String(row.price_updated_at || '');

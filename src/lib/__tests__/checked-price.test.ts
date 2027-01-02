@@ -27,7 +27,8 @@ test.each([
   ['a sold out item', { availability: 'out_of_stock' }],
   ['a zero price', { current_price: 0 }],
   ['another currency', { currency: 'EUR' }],
-  ['two markets', { global_active: 1 }],
+  ['two different shops', { global_active: 1, global_affiliate_url: 'https://other.test/p' }],
+  ['a second market with no link', { global_active: 1 }],
   ['a conflicting listing', { conflict: true }],
 ])('shows no number for %s', (_label, change) => {
   expect(checkedPrice({ ...row, ...change }, now)).toBeNull();
@@ -59,4 +60,9 @@ test('a check date moves only with evidence', () => {
   expect(nextPriceDate(old, { current_price: 120, price_checked_at: '2027-01-02T10:00:00Z' }, now).value).toBe('2027-01-02T10:00:00.000Z');
   expect(nextPriceDate(old, { price_checked_at: '2027-01-02T10:00:00Z' }, now).error).toBeTruthy();
   expect(nextPriceDate(old, { current_price: 1, price_checked_at: '2026-01-02T10:00:00Z' }, now).error).toBeTruthy();
+});
+
+test('one shop page listed for both markets is still one price', () => {
+  const link = (sub: string) => `https://go.test/g/1?sub=${sub}&ulp=${encodeURIComponent('https://www.chicme.com/products/a?utm=1')}`;
+  expect(checkedPrice({ ...row, currency: 'USD', current_price: 35.99, global_active: 1, india_affiliate_url: link('in'), global_affiliate_url: link('us') }, now)?.text).toBe('$35.99');
 });
