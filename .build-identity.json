@@ -1,14 +1,14 @@
 {
   "identityVersion": 1,
-  "commit": "24077eadc8abcedf3a1df4db2c28bc918f43a6b7",
+  "commit": "75069c83055906d747c5d62ef835f22af21e13a0",
   "branch": "main",
-  "committedAt": "2027-01-02T22:29:49+05:30",
+  "committedAt": "2027-01-02T22:56:46+05:30",
   "dirty": false,
-  "generatedAt": "2027-01-02T16:59:50.195Z",
+  "generatedAt": "2027-01-02T17:26:47.301Z",
   "generator": "bake-committed-identity.mjs",
   "note": "Tree of the named commit, plus this file. Committed so a source restored without .git can be dated and tamper-checked.",
-  "fileCount": 2583,
-  "digest": "aa00bff4a48538756e8d6b2747806af025024c3184401a1296924fea6d65517a",
+  "fileCount": 2584,
+  "digest": "823e191b9e0a6cadc8999f926edb285235d8bd5bc0de16a958276232ba100eaa",
   "files": [
     {
       "p": ".env.example",
@@ -7607,7 +7607,7 @@
     },
     {
       "p": "src/app/(public)/product/[slug]/page.tsx",
-      "h": "65db5dc20f8b34d777d8ab1af1d50c0567731e045520444020a842d9c901dca0",
+      "h": "a7a4c3ceb797ca55dc88355d9b055dc6e8740fe76413889323ad2c7a989aefed",
       "s": 32438
     },
     {
@@ -10146,6 +10146,11 @@
       "s": 11075
     },
     {
+      "p": "src/lib/__tests__/import-price-date.test.ts",
+      "h": "55c93c5a9ef2beaf065e138c2391010e56cf7dc40e061d75e546789e301230fe",
+      "s": 820
+    },
+    {
       "p": "src/lib/__tests__/import-respects-deletions.guard.test.ts",
       "h": "86598eb98e87faa4296238babd71087c3d8124403fa748dc09f76bdd252db894",
       "s": 5958
@@ -12027,8 +12032,8 @@
     },
     {
       "p": "src/lib/import-apply.ts",
-      "h": "3b44326bc885be76e0241f44dfa468eaf4a7018043d619164ee161ff3393f8fe",
-      "s": 64987
+      "h": "87e44820e5d70e5ac59c1e466d72fe04cf3c92a519fd9a712de4f33a3d111161",
+      "s": 65391
     },
     {
       "p": "src/lib/import-blockers.ts",
@@ -12392,8 +12397,8 @@
     },
     {
       "p": "src/lib/product-import.ts",
-      "h": "92034f459f95ccd99f842fcee973e53f2f9bfdfb1d6965b617030b12724e82f6",
-      "s": 62266
+      "h": "36fdd419a39a77227cede9be14ed07d15c1026ac75bdc12ae4774f421a69592a",
+      "s": 62826
     },
     {
       "p": "src/lib/product-placeholder.ts",
