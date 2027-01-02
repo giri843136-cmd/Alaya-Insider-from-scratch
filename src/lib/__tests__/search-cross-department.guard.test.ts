@@ -347,10 +347,22 @@ describe('public product search honours cross-department intent', () => {
     ['sunscreen SPF 50',['sunscreen']],
   ];
 
+  // The relevance matrix covers independent visitor intents, not a single
+  // client hammering a route. Give each local fixture a unique documentation
+  // IPv6 address to exercise the real persistent limiter without consuming
+  // one shared 60-request bucket. Rate-limit behavior has dedicated tests.
+  let relevanceClientSequence = 0;
+  function relevanceRequest(query: string): NextRequest {
+    const clientIp = '2001:db8::' + (++relevanceClientSequence).toString(16);
+    return new NextRequest('http://localhost/api/search?q=' + encodeURIComponent(query), {
+      headers: { 'x-real-ip': clientIp },
+    });
+  }
+
   it.each(cases)('%s returns only the intended products on both surfaces', async (query, expected) => {
     const want = expected.map((id) => 'fixture-' + id).sort();
     const {GET} = require('@/app/api/search/route');
-    const response = await GET(new NextRequest('http://localhost/api/search?q=' + encodeURIComponent(query)));
+    const response = await GET(relevanceRequest(query));
     expect(response.status).toBe(200);
     const body = await response.json() as { products: {slug:string}[]; fuzzy: boolean; categories: {name:string}[]; suggestion: string | null };
     expect(body.products.map((p) => p.slug).sort()).toEqual(want);
@@ -365,7 +377,7 @@ describe('public product search honours cross-department intent', () => {
   it.each([['soffa','fixture-sofa'],['headphnes','fixture-sony']])(
     'a missing or repeated letter in %s cannot broaden to an unrelated class', async (query,expected) => {
       const {GET} = require('@/app/api/search/route');
-      const response=await GET(new NextRequest('http://localhost/api/search?q='+encodeURIComponent(query)));
+      const response=await GET(relevanceRequest(query));
       expect(response.status).toBe(200);
       const body=await response.json() as {products:{slug:string}[];fuzzy:boolean};
       expect(body.products.map(p=>p.slug)).toEqual([expected]);
