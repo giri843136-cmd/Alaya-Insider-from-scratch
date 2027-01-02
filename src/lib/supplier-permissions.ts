@@ -22,9 +22,9 @@ export const SUPPLIER_PERMISSIONS: ReadonlyArray<{
 }> = [
   {
     host: 'cdn.shopify.com',
-    supplier: 'ChicMe, STRCH and World of Asaya',
+    supplier: 'ChicMe, STRCH, World of Asaya and Uppercase',
     permission:
-      'ChicMe: owner confirmed the brand permits use of its product images (2026-12-03). STRCH and World of Asaya: joined through the Cuelinks publisher account; owner confirmed 2027-01-02.',
+      'ChicMe: owner confirmed the brand permits use of its product images (2026-12-03). STRCH, World of Asaya and Uppercase: joined through the Cuelinks publisher account; owner confirmed 2027-01-02.',
   },
   {
     host: 'static.kamaayurveda.com',
