@@ -41,3 +41,22 @@ test('stays off until the owner turns it on', () => {
   require('../db').default().prepare("INSERT INTO site_settings (key, value, group_name) VALUES ('show_checked_prices', '1', 'general')").run();
   expect(withCheckedPrices([fresh])[0].checked_price?.text).toBe('₹2,999');
 });
+
+test('a replayed feed shows the day the file was downloaded, not the day it was processed', () => {
+  const synced = { ...row, sync_source: 'tatacliq', india_affiliate_url: 'https://x.test/c?url=https%3A%2F%2Fwww.tatacliq.com%2Fp' };
+  const feeds = new Map([['tatacliq', Date.parse('2026-12-31T11:01:00Z')]]);
+  expect(checkedPrice(synced, now, feeds)?.date).toBe('31 Dec');
+  expect(checkedPrice({ ...synced, india_affiliate_url: row.india_affiliate_url }, now, feeds)?.date).toBe('2 Jan');
+});
+
+test('a check date moves only with evidence', () => {
+  const { nextPriceDate } = require('../price-check-date');
+  const old = { current_price: 100, currency: 'INR', india_affiliate_url: 'https://a.test/1', price_updated_at: '2027-01-01T00:00:00Z' };
+  expect(nextPriceDate(old, { name: 'x' }, now).value).toBe(old.price_updated_at);
+  expect(nextPriceDate(old, { current_price: 100 }, now).value).toBe(old.price_updated_at);
+  expect(nextPriceDate(old, { current_price: 120 }, now).value).toBeNull();
+  expect(nextPriceDate(old, { india_affiliate_url: 'https://b.test/1' }, now).value).toBeNull();
+  expect(nextPriceDate(old, { current_price: 120, price_checked_at: '2027-01-02T10:00:00Z' }, now).value).toBe('2027-01-02T10:00:00.000Z');
+  expect(nextPriceDate(old, { price_checked_at: '2027-01-02T10:00:00Z' }, now).error).toBeTruthy();
+  expect(nextPriceDate(old, { current_price: 1, price_checked_at: '2026-01-02T10:00:00Z' }, now).error).toBeTruthy();
+});

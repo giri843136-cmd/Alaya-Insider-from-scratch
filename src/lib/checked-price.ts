@@ -25,7 +25,17 @@ interface PricedRow {
   availability?: string | null; conflict?: unknown;
   india_active?: number | boolean | null; global_active?: number | boolean | null;
   india_affiliate_url?: string | null; global_affiliate_url?: string | null; us_affiliate_url?: string | null;
-  affiliate_url?: string | null; additional_retailers?: unknown;
+  affiliate_url?: string | null; additional_retailers?: unknown; sync_source?: string | null;
+}
+
+/** When each retailer feed was actually downloaded. A sync run may replay an
+ * older file, so the day it ran is not the day the price was read. */
+function feedDates(db: ReturnType<typeof getDb>): Map<string, number> {
+  try {
+    const rows = db.prepare(`SELECT source, MAX(fetched_at) AS at FROM marketplace_feed_snapshot
+      WHERE complete = 1 AND body IS NOT NULL GROUP BY source`).all() as { source: string; at: string }[];
+    return new Map(rows.map((r) => [r.source, Date.parse(r.at)]));
+  } catch { return new Map(); }
 }
 
 export function checkedPricesEnabled(): boolean {
@@ -35,7 +45,7 @@ export function checkedPricesEnabled(): boolean {
   } catch { return false; }
 }
 
-export function checkedPrice(row: PricedRow, now = Date.now()): CheckedPrice | null {
+export function checkedPrice(row: PricedRow, now = Date.now(), feeds: Map<string, number> = new Map()): CheckedPrice | null {
   const amount = Number(row.current_price);
   const currency = String(row.currency || '').toUpperCase();
   if (!(amount > 0) || !['INR', 'USD'].includes(currency) || row.availability === 'out_of_stock' || row.conflict) return null;
@@ -44,7 +54,10 @@ export function checkedPrice(row: PricedRow, now = Date.now()): CheckedPrice | n
   if (links.some(isAmazonUrl) || /amazon\.|amzn\./i.test(JSON.stringify(row.additional_retailers ?? ''))) return null;
   const raw = String(row.price_updated_at || '');
   // SQLite's datetime('now') has no zone; it is UTC.
-  const checked = Date.parse(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(raw) ? raw.replace(' ', 'T') + 'Z' : raw);
+  let checked = Date.parse(/^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d$/.test(raw) ? raw.replace(' ', 'T') + 'Z' : raw);
+  const source = String(row.sync_source || '');
+  const read = source && links.some((u) => String(u || '').toLowerCase().includes(`${source}.com`)) ? feeds.get(source) : undefined;
+  if (read && read < checked) checked = read;
   if (!Number.isFinite(checked) || checked > now || now - checked > CHECKED_PRICE_DAYS * 86400000) return null;
   const digits = Number.isInteger(amount) ? 0 : 2;
   return {
@@ -56,13 +69,15 @@ export function checkedPrice(row: PricedRow, now = Date.now()): CheckedPrice | n
 /** For compact result rows that carry only an id: reads the price facts, and only when the switch is on. */
 export function attachCheckedPrices<T extends { id: string }>(db: ReturnType<typeof getDb>, rows: T[]): T[] {
   if (!rows.length || !checkedPricesEnabled()) return rows;
-  const facts = new Map((db.prepare(`SELECT id, current_price, currency, price_updated_at, availability, india_active, global_active,
+  const facts = new Map((db.prepare(`SELECT id, current_price, currency, price_updated_at, availability, india_active, global_active, sync_source,
       india_affiliate_url, global_affiliate_url, us_affiliate_url, affiliate_url, additional_retailers
     FROM products WHERE id IN (${rows.map(() => '?').join(',')})`).all(...rows.map((r) => r.id)) as (PricedRow & { id: string })[]).map((f) => [f.id, f]));
-  return rows.map((row) => ({ ...row, checked_price: facts.has(row.id) ? checkedPrice(facts.get(row.id)!) : null }));
+  const feeds = feedDates(db);
+  return rows.map((row) => ({ ...row, checked_price: facts.has(row.id) ? checkedPrice(facts.get(row.id)!, undefined, feeds) : null }));
 }
 
 /** Adds `checked_price` to each row: the display object, or null. */
 export function withCheckedPrices<T extends object>(rows: T[], enabled = checkedPricesEnabled()): (T & { checked_price: CheckedPrice | null })[] {
-  return rows.map((row) => ({ ...row, checked_price: enabled ? checkedPrice(row as PricedRow) : null }));
+  const feeds = enabled ? feedDates(getDb()) : new Map<string, number>();
+  return rows.map((row) => ({ ...row, checked_price: enabled ? checkedPrice(row as PricedRow, undefined, feeds) : null }));
 }

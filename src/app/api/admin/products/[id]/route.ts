@@ -1,3 +1,4 @@
+import { nextPriceDate } from '@/lib/price-check-date';
 import { NextRequest, NextResponse } from 'next/server';
 import { ensureDbReady } from '@/lib/init';
 import getDb from '@/lib/db';
@@ -140,6 +141,11 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       );
     }
 
+    const priceDate = nextPriceDate(existing, canManageProduct ? data : {});
+    if (priceDate.error) {
+      return NextResponse.json({ error: 'Please fix the highlighted fields', field_errors: { price_checked_at: priceDate.error }, errors: [priceDate.error] }, { status: 400 });
+    }
+
     // Slug change: uniqueness check with a human-readable message.
     const slug = data.slug || existing.slug;
     if (slug !== existing.slug) {
@@ -199,6 +205,7 @@ export async function PUT(req: NextRequest, { params }: { params: Promise<{ id: 
       current_price: data.current_price !== undefined ? data.current_price : existing.current_price,
       previous_price: data.previous_price !== undefined ? data.previous_price : existing.previous_price,
       currency: data.currency !== undefined ? data.currency : existing.currency,
+      price_updated_at: priceDate.value,
       rating: data.rating !== undefined ? data.rating : existing.rating,
       review_count: data.review_count !== undefined ? data.review_count : existing.review_count,
       primary_image: data.primary_image ?? existing.primary_image,

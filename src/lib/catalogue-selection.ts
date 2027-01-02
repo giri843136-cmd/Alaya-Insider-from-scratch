@@ -28,7 +28,7 @@ export function departmentSelection(departments: Department[], reserved: Set<str
     SELECT id FROM categories WHERE id = ?
     UNION SELECT c.id FROM categories c JOIN tree t ON t.id=c.parent_id
   )
-  SELECT p.id,p.name,p.slug,p.primary_image,p.image_alt,b.name AS brand_name, p.current_price,p.currency,p.price_updated_at,p.availability,p.india_active,p.global_active,
+  SELECT p.id,p.name,p.slug,p.primary_image,p.image_alt,b.name AS brand_name, p.current_price,p.currency,p.price_updated_at,p.sync_source,p.availability,p.india_active,p.global_active,
     p.india_affiliate_url,p.global_affiliate_url,p.us_affiliate_url,p.affiliate_url,p.additional_retailers, sc.name AS subcategory_name
   FROM products p LEFT JOIN brands b ON p.brand_id=b.id
   LEFT JOIN categories sc ON sc.id=p.subcategory_id
