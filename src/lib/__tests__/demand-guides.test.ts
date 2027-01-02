@@ -20,10 +20,10 @@ test('measurement tool subtracts base from clear space; other guides compare lis
   expect(measurementDifference('Infinity','25')).toBeNull();
   expect(buyingNotes.find(g=>g.slug==='reading-lamp-placement')).toMatchObject({difference:'first-minus-second'});
 });
-test.each([['socks','sock-size-and-fit'],['bangels','bangle-size-guide'],['bangles','bangle-size-guide'],['black pants','trouser-fit-guide'],['belt','belt-fit-guide'],['reading lamp','reading-lamp-placement']])('%s has relevant advice but not a stock claim',(q,slug)=>{
+test.each([['socks','sock-size-and-fit'],['bangels','bangle-size-guide'],['bangles','bangle-size-guide'],['black pants','trouser-fit-guide'],['belt','belt-fit-guide'],['reading lamp','reading-lamp-placement'],['packing cubes','travel-organiser-fit'],['travel organizer','travel-organiser-fit'],['toiletry bag','travel-organiser-fit']])('%s has relevant advice but not a stock claim',(q,slug)=>{
   expect(buyingNoteForQuery(q)?.slug).toBe(slug);
 });
-test.each(['bangle box','kurta with pants','bath robe with belt','sock organizer','water bottle'])('%s does not get an unrelated fit guide',q=>expect(buyingNoteForQuery(q)).toBeUndefined());
+test.each(['bangle box','kurta with pants','bath robe with belt','sock organizer','kitchen organizer','water bottle'])('%s does not get an unrelated fit guide',q=>expect(buyingNoteForQuery(q)).toBeUndefined());
 test.each(['phone','washer'] as const)('%s setup has six specific shopping categories and a private checklist',kind=>{
   expect(setupPlans[kind].items).toHaveLength(6);
   expect(setupPlans[kind].fields).toHaveLength(4);

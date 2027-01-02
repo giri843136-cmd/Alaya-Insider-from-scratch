@@ -1,5 +1,9 @@
 # Test results — ALAYA INSIDER
 
+## 2027-01-02 · Travel organiser fit guide
+
+Base c9305b5. Guide discovery, sitemap and search matching are covered by the existing guide suites.
+
 ## 2027-01-02 · Live catalogue indexes
 
 Base 8ed6893. Query plans are asserted on a disposable database, including an upgrade from the previous index set and a second start-up.
