@@ -39,6 +39,7 @@ export function GET() {
     '',
     `Sitemap: ${SITE_URL}/sitemap.xml`,
     `Sitemap: ${SITE_URL}/sitemap-buying-guides.xml`,
+    `Sitemap: ${SITE_URL}/sitemap-best.xml`,
     `# Agent index: ${SITE_URL}/llms.txt`,
     '',
   ].join('\n');
